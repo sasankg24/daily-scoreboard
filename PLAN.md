@@ -39,8 +39,11 @@ More games can be added later. Each game is one parser and one "which result is 
 
 ### Open questions for the friends
 - Q1. If two people tie for most points in a day, are they both daily winners?
+  **Answer (Nov 30, Sasank's call, to confirm with the group):** yes, both win the day.
 - Q2. If two people tie for the month, is there a tiebreaker (e.g. most games won)?
+  **Answer (Nov 30, Sasank's call, to confirm with the group):** most game wins; still tied, co-winners.
 - Q3. Which day does a result count for if it's pasted after midnight?
+  **Answer (Nov 30, Sasank's call, to confirm with the group):** the puzzle's own day.
 
 ## Pieces and owners
 

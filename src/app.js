@@ -5,6 +5,7 @@ import { GAMES, parseShare, describeResult } from "./parsers.js";
 import { dayResults, monthStandings, monthsWithResults } from "./scoring.js";
 import { toEntries, signUpProblem, authMessage, uniqueNames } from "./records.js";
 import { connect, currentUid, signUp, signIn, signOut, saveResult, removeResult } from "./store.js";
+import { puzzleDate } from "./puzzleDates.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -197,6 +198,23 @@ $("add-form").addEventListener("submit", async (event) => {
   }
 });
 
+// Q3: a result counts for its puzzle's own day. Pasting a share fills in that day, so a result
+// posted after midnight still lands on the day it was played. The day can still be changed.
+$("share-text").addEventListener("input", () => {
+  const parsed = parseShare($("share-text").value);
+  const date = parsed && puzzleDate(parsed.game, parsed.puzzle, state.resultDocs);
+  if (!date) {
+    return;
+  }
+  $("add-date").value = date;
+  if (date !== today()) {
+    const label = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    showMessage("add-message", `${GAMES[parsed.game].name} #${parsed.puzzle} is ${label}'s puzzle, so it counts for that day.`);
+  } else {
+    showMessage("add-message", "");
+  }
+});
+
 $("day-view").addEventListener("click", async (event) => {
   const key = event.target.dataset?.remove;
   if (!key) {
@@ -261,6 +279,11 @@ connect({
     setStatus(`Can't reach the scoreboard right now (${error.code || error.message}).`, "error");
   },
 });
+
+// Installable on a phone home screen: the service worker only passes requests through.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 
 // Exposed for debugging in the browser console.
 window.scoreboard = { state, currentUid };
