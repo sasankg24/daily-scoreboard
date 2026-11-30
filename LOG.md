@@ -79,3 +79,19 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
   in, short password, taken name), then deleted it. 27 tests pass.
 - Firebase showed 18 anonymous visitors over two days, against 3 who posted. Worth asking the
   group what stopped the others.
+
+## 2026-11-30: Week 3, tie rules and the home screen
+- Settled the three open questions in PLAN.md (my call for now, to confirm with the group):
+  a tie for a day's most points means everyone tied wins the day (already how it worked); a tie
+  for the month goes to whoever won more games, and is shared if still tied; a result counts for
+  its puzzle's own day, even if posted after midnight.
+- Pasting a share now fills in its puzzle's day. Wordle and Connections number their puzzles from
+  a fixed start, so their dates are exact. For Daily Tens and Krillion the start is learned from
+  the group's earlier results (the most common date minus puzzle number), so one late post doesn't
+  throw it off. The day can still be changed by hand.
+- The site is installable on a phone home screen: a web app manifest, icons, and a service worker
+  that caches nothing, so the scoreboard stays live. Added instructions for iPhone and Android.
+- New `src/puzzleDates.js` with 4 tests, plus a month-tiebreak test; 32 tests pass. Drafted with
+  Claude.
+- Next (Week 4): reading results from a screenshot with a model, behind a small server function
+  that holds the API key.

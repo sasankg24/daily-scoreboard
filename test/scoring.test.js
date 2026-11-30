@@ -67,3 +67,15 @@ test("Pasting the same game twice on a day replaces the first entry", () => {
   assert.equal(twice.length, 1);
   assert.equal(twice[0].result, 3);
 });
+
+test("Q2: a month tie on points goes to more game wins, and is shared if still tied", () => {
+  const entries = [
+    e("A", "wordle", 3, "2026-11-01"), e("B", "wordle", 5, "2026-11-01"), e("C", "wordle", 5, "2026-11-01"),
+    e("B", "dailytens", 8, "2026-11-02"), e("C", "dailytens", 8, "2026-11-02"), e("A", "dailytens", 6, "2026-11-02"),
+    e("B", "krillion", 300, "2026-11-03"), e("C", "krillion", 300, "2026-11-03"), e("A", "krillion", 200, "2026-11-03"),
+  ];
+  const nov = monthStandings(entries, ["A", "B", "C"], "2026-11");
+  // Everyone has 2 points; A won 1 game, B and C won 2 each.
+  assert.deepEqual(nov.overall.map((r) => [r.player, r.points, r.wins]), [["B", 2, 2], ["C", 2, 2], ["A", 2, 1]]);
+  assert.deepEqual(nov.winners, ["B", "C"]);
+});

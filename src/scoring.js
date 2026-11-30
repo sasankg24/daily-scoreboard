@@ -104,9 +104,16 @@ export function monthStandings(entries, players, month) {
   return { month, days: dates.length, overall: overallRows, winners: leaders(overallRows), games };
 }
 
+/**
+ * The month's winners (PLAN.md Q2, settled Nov 30): most points; a tie on points goes to whoever
+ * won more games; still tied, they are co-winners. Rows come sorted by points, then wins.
+ */
 function leaders(rows) {
-  const max = rows.length ? rows[0].points : 0;
-  return max > 0 ? rows.filter((r) => r.points === max).map((r) => r.player) : [];
+  if (!rows.length || rows[0].points === 0) {
+    return [];
+  }
+  const { points, wins } = rows[0];
+  return rows.filter((r) => r.points === points && r.wins === wins).map((r) => r.player);
 }
 
 /** Every month that has results, newest first (R6: earlier months stay viewable). */
