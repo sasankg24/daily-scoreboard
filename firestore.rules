@@ -47,5 +47,35 @@ service cloud.firestore {
         && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
       allow delete: if hasAccount() && resource.data.uid == request.auth.uid;
     }
+
+    // groups/{code}: { name, members, createdBy, startDate, createdAt }. The code is the invite:
+    // anyone signed in who has it can look the group up and join. Nobody can list groups they
+    // are not in, and an account can only add or remove itself.
+    match /groups/{code} {
+      allow get: if hasAccount();
+      allow list: if hasAccount() && request.auth.uid in resource.data.members;
+      allow create: if hasAccount()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['name', 'members', 'createdBy', 'startDate', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.createdAt == request.time;
+      allow update: if hasAccount()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.size() <= 50
+        && ((!(request.auth.uid in resource.data.members)
+             && request.resource.data.members.toSet()
+                  == resource.data.members.toSet().union([request.auth.uid].toSet())
+             && request.resource.data.members.size() == resource.data.members.size() + 1)
+          || ((request.auth.uid in resource.data.members)
+             && request.resource.data.members.toSet()
+                  == resource.data.members.toSet().difference([request.auth.uid].toSet())
+             && request.resource.data.members.size() == resource.data.members.size() - 1));
+      allow delete: if false;
+    }
   }
 }
