@@ -17,16 +17,14 @@
     <h1>Daily Scoreboard</h1>
     <p class="sub">Play, tap Share, paste it here.</p>
     <p id="status" class="status">Connecting…</p>
+    <p id="me-line" class="playing-as hidden">Signed in as <strong id="me-name">…</strong>
+      <button type="button" id="signout-btn" class="small">sign out</button></p>
   </header>
 
   <main>
-    <section class="card">
-      <h2>Play today's games</h2>
-      <div id="game-links" class="game-links"></div>
-    </section>
-
     <section class="card hidden" id="signin-card">
       <h2>Sign in</h2>
+      <p id="join-hint" class="banner hidden"></p>
       <p class="note">Use the same name and password on any phone or computer. New here? Pick a name your friends know you by and choose <strong>Create account</strong>.</p>
       <form id="signin-form">
         <label>Name
@@ -43,65 +41,133 @@
       <p id="signin-message" class="message" role="status"></p>
     </section>
 
-    <section class="card" id="add-card">
-      <h2>Add your result</h2>
-      <form id="add-form">
-        <p class="playing-as">Signed in as <strong id="me-name">…</strong>
-          <button type="button" id="signout-btn" class="small">sign out</button></p>
-        <label>Day
-          <input id="add-date" type="date" required>
-        </label>
-        <label>Share text
-          <textarea id="share-text" rows="6" placeholder="Paste the result you copied from the game's Share button" required></textarea>
-        </label>
-        <button type="submit" class="primary">Save result</button>
-        <p id="add-message" class="message" role="status"></p>
-      </form>
-    </section>
+    <!-- Home: your groups, and adding a result (it counts in every group you're in). -->
+    <div id="home-view" class="hidden">
+      <section class="card" id="join-offer-card" hidden>
+        <h2>Join a group</h2>
+        <p id="join-offer-text"></p>
+        <div class="row">
+          <button type="button" class="primary" id="join-offer-yes">Join</button>
+          <button type="button" class="ghost" id="join-offer-no">Not now</button>
+        </div>
+      </section>
 
-    <section class="card">
-      <div class="heading-row">
-        <h2>Day</h2>
-        <input id="day-date" type="date" aria-label="Day to show">
+      <section class="card">
+        <h2>Your groups</h2>
+        <div id="group-list" class="group-list"></div>
+        <details class="action">
+          <summary>Create a group</summary>
+          <form id="create-form" class="row">
+            <input id="group-name" type="text" maxlength="30" placeholder="Group name" aria-label="Group name" required>
+            <button type="submit">Create</button>
+          </form>
+        </details>
+        <details class="action" id="join-details">
+          <summary>Join a group</summary>
+          <form id="join-form" class="row">
+            <input id="join-code" type="text" placeholder="Invite code or link" aria-label="Invite code or link" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+            <button type="submit">Join</button>
+          </form>
+        </details>
+        <p id="group-message" class="message" role="status"></p>
+      </section>
+
+      <div id="add-slot-home">
+      <details class="card collapse" id="add-card">
+        <summary><h2>Add your result</h2></summary>
+        <p class="note">One post counts in every group you're in.</p>
+        <form id="add-form">
+          <label>Day
+            <input id="add-date" type="date" required>
+          </label>
+          <label>Share text
+            <textarea id="share-text" rows="5" placeholder="Paste the result you copied from the game's Share button" required></textarea>
+          </label>
+          <button type="submit" class="primary">Save result</button>
+          <p id="add-message" class="message" role="status"></p>
+        </form>
+      </details>
       </div>
-      <div id="day-view"></div>
-    </section>
 
-    <section class="card">
-      <div class="heading-row">
-        <h2>Month</h2>
-        <select id="month-select" aria-label="Month to show"></select>
+      <div id="games-slot-home">
+      <section class="card" id="games-card">
+        <h2>Play today's games</h2>
+        <div id="game-links" class="game-links"></div>
+      </section>
       </div>
-      <div id="month-view"></div>
-    </section>
 
-    <section class="card">
-      <h2>Rules</h2>
+      <section class="card" id="install-card">
+        <h2>Put it on your home screen</h2>
+        <p class="note"><strong>iPhone:</strong> in Safari, tap Share, then <em>Add to Home Screen</em>. <strong>Android:</strong> in Chrome, tap the menu, then <em>Add to Home screen</em> or <em>Install app</em>. <strong>Computer:</strong> in Chrome, click the install icon in the address bar; in Safari on a Mac, choose File, then <em>Add to Dock</em>.</p>
+      </section>
+    </div>
+
+    <!-- One group's scoreboard. -->
+    <div id="group-view" class="hidden">
+      <section class="card">
+        <button type="button" id="back-btn" class="small">&larr; All groups</button>
+        <h2 id="group-title" class="group-title"></h2>
+        <p class="note" id="group-members"></p>
+        <div class="row wrap">
+          <span class="code-chip">Code <strong id="group-code"></strong></span>
+          <button type="button" id="invite-btn" class="ghost">Invite friends</button>
+        </div>
+        <p id="invite-message" class="message" role="status"></p>
+      </section>
+
+      <div id="add-slot-group"></div>
+      <div id="games-slot-group"></div>
+
+      <section class="card">
+        <div class="heading-row">
+          <h2>Day</h2>
+          <div class="controls">
+            <select id="day-game" class="game-pick" aria-label="Game to show for the day"></select>
+            <input id="day-date" type="date" aria-label="Day to show">
+          </div>
+        </div>
+        <div id="day-view"></div>
+      </section>
+
+      <section class="card">
+        <div class="heading-row">
+          <h2>Month</h2>
+          <div class="controls">
+            <select id="month-game" class="game-pick" aria-label="Game to show for the month"></select>
+            <select id="month-select" aria-label="Month to show"></select>
+          </div>
+        </div>
+        <div id="month-view"></div>
+      </section>
+
+      <p class="leave-row"><button type="button" id="leave-btn" class="small">Leave this group</button></p>
+    </div>
+
+    <details class="card help collapse">
+      <summary><h2>Rules / How to use</h2></summary>
+      <h3>How to use it</h3>
+      <ol class="rules">
+        <li>Sign in with your name and password (the same on any device).</li>
+        <li>Create a group, or join one with a friend's invite code or link. You can be in more than one.</li>
+        <li>Play a game, tap its Share button, and paste the result under <strong>Add your result</strong>. It counts in all your groups.</li>
+        <li>Open a group to see today's winners and the month's standings.</li>
+      </ol>
+      <h3>Rules</h3>
       <ul class="rules">
         <li>Each game, each day, the best result wins: fewest guesses (Wordle), fewest mistakes (Connections), most right (Daily Tens), highest score (Krillion).</li>
         <li>A solo win is <strong>2 points</strong>. Tied winners get <strong>1 point</strong> each.</li>
         <li>Miss a game and you lose it for that day. A failed game can't win.</li>
-        <li>The day's winner has the most points that day.</li>
-        <li>A tie for the day's most points: everyone tied wins the day.</li>
+        <li>The day's winner has the most points that day. A tie: everyone tied wins the day.</li>
         <li>A tie for the month: whoever won more games wins. Still tied, they share it.</li>
         <li>A result counts for its puzzle's day, even if you post it after midnight.</li>
-        <li>Points reset on the 1st. Past months stay here.</li>
+        <li>Points reset on the 1st. Past months stay viewable. A group counts results from the day it was created.</li>
       </ul>
-    </section>
-
-    <section class="card">
-      <h2>Put it on your home screen</h2>
-      <p class="note"><strong>iPhone:</strong> in Safari, tap Share, then <em>Add to Home Screen</em>. <strong>Android:</strong> in Chrome, tap the menu, then <em>Add to Home screen</em> or <em>Install app</em>.</p>
-    </section>
-
-    <section class="card">
-      <h2>Data</h2>
-      <p class="note">Results are shared with everyone in the group. You can only add or remove your own, and only while signed in. Export saves a copy of everything to this device.</p>
-      <div class="row wrap">
-        <button type="button" id="export-btn" class="ghost">Export backup</button>
-      </div>
-      <p id="data-message" class="message" role="status"></p>
-    </section>
+      <h3>Put it on your home screen</h3>
+      <p class="note"><strong>iPhone:</strong> in Safari, tap Share, then <em>Add to Home Screen</em>. <strong>Android:</strong> in Chrome, tap the menu, then <em>Add to Home screen</em> or <em>Install app</em>. <strong>Computer:</strong> in Chrome, click the install icon in the address bar; in Safari on a Mac, choose File, then <em>Add to Dock</em>.</p>
+      <h3>Your data</h3>
+      <p class="note">You can only add or remove your own results. Export saves a copy of everything you can see to this device.</p>
+      <button type="button" id="export-btn" class="ghost">Export backup</button>
+    </details>
   </main>
 
   <script type="module" src="src/app.js"></script>

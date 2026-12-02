@@ -9,8 +9,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, serverTimestamp,
+  getDoc, updateDoc, query, where, arrayUnion, arrayRemove,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { resultId, toResultDoc, loginEmail, LOGIN_DOMAIN } from "./records.js";
+import { resultId, toResultDoc, loginEmail, LOGIN_DOMAIN, newGroupCode, GROUP_CODE_LENGTH } from "./records.js";
 
 // The web config is public by design; firestore.rules is what protects the data.
 const firebaseConfig = {
@@ -38,9 +39,10 @@ function ensurePlayer(user) {
 
 /**
  * Watches sign-in and, while signed in, the live data.
- * onSignedIn(uid, name), onSignedOut(), onPlayers({uid: name}), onResults([resultDoc]), onError(error).
+ * onSignedIn(uid, name), onSignedOut(), onPlayers({uid: name}), onResults([resultDoc]),
+ * onGroups([group]) with the groups this account is in, onError(error).
  */
-export function connect({ onSignedIn, onSignedOut, onPlayers, onResults, onError }) {
+export function connect({ onSignedIn, onSignedOut, onPlayers, onResults, onGroups, onError }) {
   let unsubscribers = [];
   onAuthStateChanged(auth, (user) => {
     unsubscribers.forEach((u) => u());
@@ -66,6 +68,10 @@ export function connect({ onSignedIn, onSignedOut, onPlayers, onResults, onError
     }, onError));
     unsubscribers.push(onSnapshot(collection(db, "results"), (snap) => {
       onResults(snap.docs.map((d) => d.data()));
+    }, onError));
+    const mine = query(collection(db, "groups"), where("members", "array-contains", user.uid));
+    unsubscribers.push(onSnapshot(mine, (snap) => {
+      onGroups(snap.docs.map((d) => ({ code: d.id, ...d.data() })));
     }, onError));
   });
 }
@@ -100,4 +106,36 @@ export function saveResult(player, parsed, date) {
 /** Removes one of this account's own results. The rules refuse anyone else's. */
 export function removeResult(date, game) {
   return deleteDoc(doc(db, "results", resultId(date, game, currentUid())));
+}
+
+// ---- Groups: groups/{code} = { name, members: [uid], createdBy, startDate, createdAt } ----
+
+/** Creates a group with this account as its only member. Returns its code. */
+export async function createGroup(name, startDate) {
+  const uid = currentUid();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = newGroupCode(crypto.getRandomValues(new Uint32Array(GROUP_CODE_LENGTH)));
+    const ref = doc(db, "groups", code);
+    if ((await getDoc(ref)).exists()) {
+      continue; // that code is taken; try another
+    }
+    await setDoc(ref, { name: name.trim(), members: [uid], createdBy: uid, startDate, createdAt: serverTimestamp() });
+    return code;
+  }
+  throw new Error("Couldn't find a free group code. Try again.");
+}
+
+/** Looks up a group by its code, or null if there is none. */
+export async function findGroup(code) {
+  const snap = await getDoc(doc(db, "groups", code));
+  return snap.exists() ? { code, ...snap.data() } : null;
+}
+
+/** Adds this account to a group. The rules only let an account add or remove itself. */
+export function joinGroup(code) {
+  return updateDoc(doc(db, "groups", code), { members: arrayUnion(currentUid()) });
+}
+
+export function leaveGroup(code) {
+  return updateDoc(doc(db, "groups", code), { members: arrayRemove(currentUid()) });
 }

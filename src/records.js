@@ -119,3 +119,61 @@ export function uniqueNames(namesByUid) {
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
+
+// ---- Groups ----
+// A group is a set of friends who share a scoreboard. Each result is posted once and counts in
+// every group its player is in. A group only scores results from the day it was created onward.
+
+export const GROUP_CODE_LENGTH = 6;
+export const MAX_GROUP_NAME_LENGTH = 30;
+export const MAX_GROUP_MEMBERS = 50;
+
+/** Code letters: no 0, O, 1 or I, so a code read aloud or typed from a screenshot is unambiguous. */
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
+
+/** A new group code from random integers (one per character), e.g. crypto.getRandomValues. */
+export function newGroupCode(randomInts) {
+  return Array.from(randomInts).slice(0, GROUP_CODE_LENGTH)
+    .map((n) => CODE_CHARS.charAt(n % CODE_CHARS.length)).join("");
+}
+
+/**
+ * Reads a group code typed by a friend, or pasted as a whole invite link. Ignores case, spaces and
+ * dashes. Returns the code, or "" if it isn't one.
+ */
+export function readGroupCode(text) {
+  const raw = String(text || "");
+  const fromLink = raw.match(/join=([A-Za-z0-9-]+)/);
+  const code = (fromLink ? fromLink[1] : raw).toUpperCase().replace(/[\s-]/g, "");
+  return CODE_PATTERN.test(code) ? code : "";
+}
+
+/** Checks a new group's name. Returns an error message, or "" if fine. */
+export function groupNameProblem(name) {
+  const trimmed = (name || "").trim();
+  if (!trimmed) {
+    return "Give the group a name.";
+  }
+  if (trimmed.length > MAX_GROUP_NAME_LENGTH) {
+    return `Keep the group name to ${MAX_GROUP_NAME_LENGTH} characters or fewer.`;
+  }
+  return "";
+}
+
+/** The entries that count in a group: its members' results, from the group's start date on. */
+export function groupEntries(entries, group) {
+  const members = new Set(group.members || []);
+  return entries.filter((e) => members.has(e.uid) && e.date >= group.startDate);
+}
+
+/** The names of a group's members, one per name ignoring case. */
+export function groupPlayers(group, namesByUid) {
+  const names = {};
+  for (const uid of group.members || []) {
+    if (namesByUid[uid]) {
+      names[uid] = namesByUid[uid];
+    }
+  }
+  return uniqueNames(names);
+}

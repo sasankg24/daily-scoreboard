@@ -95,3 +95,20 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
   Claude.
 - Next (Week 4): reading results from a screenshot with a model, behind a small server function
   that holds the API key.
+
+## 2026-12-01: groups, and a less cluttered page
+- UI changes I asked for after using it: after signing in you see your groups instead of the Day
+  and Month boards. You can create a group or join one with a 6-character invite code or link
+  (`#join=CODE`). Opening a group shows its Day and Month boards, its members, its code and an
+  Invite button (the phone's share sheet, or copy the link on a computer).
+- Decisions: one posted result counts in every group you're in; a group counts results from the
+  day it was created (start fresh, so old results don't carry over).
+- Day and Month each show one table at a time, picked from Total or a single game. "Add your
+  result" and "Rules / How to use" fold down until tapped, and the game links and home-screen tip
+  are on both pages.
+- Security: `groups/{code}` rules published. Anyone signed in can look a group up by its code,
+  but only lists the groups they're in, and can only add or remove themselves. Codes skip 0/O
+  and 1/I so they're easy to read out.
+- Tested in the browser with my own account: created a group, posted a Wordle, and it scored in
+  the group's Day board. 37 tests pass (5 new for groups). Drafted with Claude.
+- Next: send the invite link to the group so everyone joins, then the Week 4 screenshot reader.

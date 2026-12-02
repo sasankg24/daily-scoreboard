@@ -1,16 +1,27 @@
-// The page: name, paste box, day view and month view. Parsing and scoring live in their own
-// modules, the database in store.js. Results are shared live with the whole group.
+// The page. Signed out: the sign-in card. Signed in: home (your groups, create or join one, add a
+// result) or one group's scoreboard (#group=CODE). An invite link is #join=CODE.
+// Parsing and scoring live in their own modules, the database in store.js.
 
 import { GAMES, parseShare, describeResult } from "./parsers.js";
 import { dayResults, monthStandings, monthsWithResults } from "./scoring.js";
-import { toEntries, signUpProblem, authMessage, uniqueNames } from "./records.js";
-import { connect, currentUid, signUp, signIn, signOut, saveResult, removeResult } from "./store.js";
+import {
+  toEntries, signUpProblem, authMessage, readGroupCode, groupNameProblem, groupEntries, groupPlayers,
+} from "./records.js";
+import {
+  connect, currentUid, signUp, signIn, signOut, saveResult, removeResult,
+  createGroup, findGroup, joinGroup, leaveGroup,
+} from "./store.js";
 import { puzzleDate } from "./puzzleDates.js";
 
 const $ = (id) => document.getElementById(id);
 
 // Live state from the database.
-const state = { uid: null, signedOut: false, myName: "", namesByUid: {}, resultDocs: [], entries: [], players: [] };
+const state = {
+  uid: null, signedOut: false, myName: "", namesByUid: {}, resultDocs: [], entries: [], groups: [],
+  groupsLoaded: false,
+};
+// The group an invite link points at, while we ask whether to join it.
+let pendingJoin = null;
 
 function today() {
   return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
@@ -45,6 +56,29 @@ function myName() {
   return state.namesByUid[state.uid] || state.myName;
 }
 
+function inviteLink(code) {
+  return `${location.origin}${location.pathname}#join=${code}`;
+}
+
+/** What the address bar asks for: { group } to open one, { join } from an invite link, or {}. */
+function route() {
+  const hash = location.hash.slice(1);
+  const [key, value] = hash.split("=");
+  const code = readGroupCode(value);
+  if (key === "group" && code) {
+    return { group: code };
+  }
+  if (key === "join" && code) {
+    return { join: code };
+  }
+  return {};
+}
+
+function currentGroup() {
+  const { group } = route();
+  return group ? state.groups.find((g) => g.code === group) || null : null;
+}
+
 // ---- Rendering ----
 
 function renderGameLinks() {
@@ -53,48 +87,84 @@ function renderGameLinks() {
     .join("");
 }
 
-function renderName() {
-  // Before Firebase reports in, show neither card.
-  $("signin-card").classList.toggle("hidden", !state.signedOut);
-  $("add-card").classList.toggle("hidden", !state.uid);
-  $("me-name").textContent = myName();
+function renderGroupList() {
+  const list = $("group-list");
+  if (!state.groupsLoaded) {
+    list.innerHTML = `<p class="empty">Loading your groups…</p>`;
+    return;
+  }
+  if (state.groups.length === 0) {
+    list.innerHTML = `<p class="empty">You're not in a group yet. Create one and invite your friends, or join one with a code.</p>`;
+    $("create-form").closest("details").open = true;
+    return;
+  }
+  const sorted = [...state.groups].sort((a, b) => a.name.localeCompare(b.name));
+  list.innerHTML = sorted.map((g) => {
+    const day = dayResults(groupEntries(state.entries, g), today());
+    const leader = day.winners.length ? `Today: ${names(day.winners)} ${day.winners.length > 1 ? "lead" : "leads"}` : "No winner yet today";
+    const count = (g.members || []).length;
+    return `<button type="button" class="group-item" data-open="${g.code}">
+      <span class="name">${escapeHtml(g.name)}</span>
+      <span class="meta">${count} ${count === 1 ? "member" : "members"} · ${leader}</span>
+    </button>`;
+  }).join("");
 }
 
-function renderDay() {
+/** Fills a Total-or-game picker once, keeping whatever was chosen. */
+function gamePicker(id) {
+  const select = $(id);
+  if (!select.options.length) {
+    select.innerHTML = `<option value="total">Total</option>`
+      + Object.entries(GAMES).map(([key, g]) => `<option value="${key}">${g.name}</option>`).join("");
+  }
+  return select.value;
+}
+
+function renderDay(entries, players) {
   const date = $("day-date").value || today();
-  const day = dayResults(state.entries, date);
-  const games = Object.keys(day.games);
-  if (games.length === 0) {
+  const pick = gamePicker("day-game");
+  const day = dayResults(entries, date);
+  const missing = players.filter((p) => !entries.some((e) => e.date === date && e.player === p));
+  const missingNote = missing.length ? `<p class="note" style="margin-top:10px">No results yet from ${names(missing)}.</p>` : "";
+  if (Object.keys(day.games).length === 0) {
     $("day-view").innerHTML = `<p class="empty">No results for this day yet.</p>`;
     return;
   }
 
-  let html = day.winners.length
-    ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
-    : "";
-
-  for (const game of Object.keys(GAMES)) {
-    const result = day.games[game];
-    if (!result) {
-      continue;
-    }
-    const sorted = [...result.entries].sort((a, b) =>
-      (a.failed - b.failed) || (GAMES[game].lowerIsBetter ? a.result - b.result : b.result - a.result));
-    html += `<h3>${GAMES[game].name}${result.winners.length ? ` · ${names(result.winners)} +${result.points}` : " · no winner"}</h3>
-      <table><tbody>${sorted.map((e) => `
-        <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
-          <td>${escapeHtml(e.player)}</td>
-          <td class="num">${escapeHtml(describeResult(e))}</td>
-          <td class="num">${e.uid === state.uid
-            ? `<button class="small" data-remove="${game}|${date}" aria-label="Remove my result">✕</button>` : ""}</td>
-        </tr>`).join("")}</tbody></table>`;
+  if (pick === "total") {
+    let html = day.winners.length
+      ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
+      : `<p class="empty">No winner yet today.</p>`;
+    const rows = players.map((p) => ({
+      player: p,
+      points: day.points[p] || 0,
+      wins: Object.values(day.games).filter((g) => g.winners.includes(p)).length,
+      played: Object.values(day.games).filter((g) => g.entries.some((e) => e.player === p)).length,
+    })).sort((a, b) => b.points - a.points || b.wins - a.wins || a.player.localeCompare(b.player));
+    html += standingsTable(rows, day.winners, [
+      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Played", key: "played" },
+    ]);
+    $("day-view").innerHTML = html + missingNote;
+    return;
   }
 
-  const missing = state.players.filter((p) => !state.entries.some((e) => e.date === date && e.player === p));
-  if (missing.length) {
-    html += `<p class="note" style="margin-top:10px">No results yet from ${names(missing)}.</p>`;
+  const result = day.games[pick];
+  if (!result) {
+    $("day-view").innerHTML = `<p class="empty">No ${GAMES[pick].name} results for this day yet.</p>`;
+    return;
   }
-  $("day-view").innerHTML = html;
+  const sorted = [...result.entries].sort((a, b) =>
+    (a.failed - b.failed) || (GAMES[pick].lowerIsBetter ? a.result - b.result : b.result - a.result));
+  const headline = result.winners.length
+    ? `<div class="banner"><span class="crown">👑</span> ${names(result.winners)} +${result.points}</div>`
+    : `<p class="empty">No winner: everyone failed.</p>`;
+  $("day-view").innerHTML = headline + `<table><tbody>${sorted.map((e) => `
+      <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
+        <td>${escapeHtml(e.player)}</td>
+        <td class="num">${escapeHtml(describeResult(e))}</td>
+        <td class="num">${e.uid === state.uid
+          ? `<button class="small" data-remove="${pick}|${date}" aria-label="Remove my result">✕</button>` : ""}</td>
+      </tr>`).join("")}</tbody></table>`;
 }
 
 function standingsTable(rows, winners, columns) {
@@ -104,40 +174,129 @@ function standingsTable(rows, winners, columns) {
     </tbody></table>`;
 }
 
-function renderMonths() {
+function renderMonths(entries, players) {
   const select = $("month-select");
-  const months = [...new Set([today().slice(0, 7), ...monthsWithResults(state.entries)])].sort().reverse();
+  const pick = gamePicker("month-game");
+  const months = [...new Set([today().slice(0, 7), ...monthsWithResults(entries)])].sort().reverse();
   const chosen = months.includes(select.value) ? select.value : months[0];
   select.innerHTML = months.map((m) => `<option value="${m}">${monthLabel(m)}</option>`).join("");
   select.value = chosen;
 
-  const standings = monthStandings(state.entries, state.players, chosen);
+  const standings = monthStandings(entries, players, chosen);
   if (standings.overall.length === 0) {
     $("month-view").innerHTML = `<p class="empty">No players yet.</p>`;
     return;
   }
   const isPast = chosen < today().slice(0, 7);
-  let html = standings.winners.length
-    ? `<div class="banner"><span class="crown">🏆</span> ${isPast ? "Month winner" : "Leading"}: ${names(standings.winners)}</div>`
+  const table = pick === "total" ? standings : standings.games[pick];
+  const label = pick === "total" ? (isPast ? "Month winner" : "Leading") : `${GAMES[pick].name} ${isPast ? "winner" : "leader"}`;
+  let html = table.winners.length
+    ? `<div class="banner"><span class="crown">🏆</span> ${label}: ${names(table.winners)}</div>`
     : `<p class="empty">No points yet this month.</p>`;
-  html += `<h3>Overall</h3>` + standingsTable(standings.overall, standings.winners, [
-    { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" },
-  ]);
-  for (const game of Object.keys(GAMES)) {
-    const g = standings.games[game];
-    html += `<h3>${GAMES[game].name}${g.winners.length ? ` · ${names(g.winners)}` : ""}</h3>`
-      + standingsTable(g.rows, g.winners, [{ label: "Pts", key: "points" }, { label: "Wins", key: "wins" }]);
-  }
+  html += pick === "total"
+    ? standingsTable(standings.overall, standings.winners, [
+      { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" },
+    ])
+    : standingsTable(table.rows, table.winners, [{ label: "Pts", key: "points" }, { label: "Wins", key: "wins" }]);
   $("month-view").innerHTML = html;
 }
 
-function refresh() {
-  state.players = uniqueNames(state.namesByUid);
-  state.entries = toEntries(state.resultDocs, state.namesByUid);
-  renderName();
-  renderDay();
-  renderMonths();
+function renderGroupView(group) {
+  const players = groupPlayers(group, state.namesByUid);
+  const entries = groupEntries(state.entries, group);
+  $("group-title").textContent = group.name;
+  $("group-code").textContent = group.code;
+  $("group-members").textContent = players.length ? `Members: ${players.join(", ")}` : "";
+  renderDay(entries, players);
+  renderMonths(entries, players);
 }
+
+function render() {
+  const signedIn = Boolean(state.uid);
+  // Before Firebase reports in, show neither card.
+  $("signin-card").classList.toggle("hidden", !state.signedOut);
+  $("me-line").classList.toggle("hidden", !signedIn);
+  $("me-name").textContent = myName();
+
+  const { join } = route();
+  $("join-hint").classList.toggle("hidden", !(state.signedOut && join));
+  $("join-hint").textContent = join ? `Sign in or create an account to join group ${join}.` : "";
+
+  const group = signedIn ? currentGroup() : null;
+  $("home-view").classList.toggle("hidden", !signedIn || Boolean(group));
+  $("group-view").classList.toggle("hidden", !group);
+  if (!signedIn) {
+    return;
+  }
+  // One "Add your result" box, moved into whichever page is showing.
+  // The "Add your result" box and the game links are shared, moved into whichever page is showing.
+  for (const [card, home, inGroup] of [["add-card", "add-slot-home", "add-slot-group"], ["games-card", "games-slot-home", "games-slot-group"]]) {
+    const slot = $(group ? inGroup : home);
+    if ($(card).parentElement !== slot) {
+      slot.appendChild($(card));
+    }
+  }
+  if (group) {
+    renderGroupView(group);
+  } else {
+    renderGroupList();
+  }
+}
+
+function refresh() {
+  state.entries = toEntries(state.resultDocs, state.namesByUid);
+  render();
+}
+
+// ---- Joining from an invite link ----
+
+async function handleJoinLink() {
+  const { join } = route();
+  if (!join || !state.uid || !state.groupsLoaded || pendingJoin === join) {
+    return;
+  }
+  pendingJoin = join;
+  if (state.groups.some((g) => g.code === join)) {
+    location.hash = `group=${join}`;
+    return;
+  }
+  try {
+    const group = await findGroup(join);
+    if (!group) {
+      showMessage("group-message", `There's no group with code ${join}. Check the link with your friend.`, true);
+      history.replaceState(null, "", location.pathname);
+      pendingJoin = null;
+      return;
+    }
+    const count = (group.members || []).length;
+    $("join-offer-text").textContent = `Join "${group.name}" (${count} ${count === 1 ? "member" : "members"})? Your results will count on its scoreboard.`;
+    $("join-offer-card").hidden = false;
+  } catch (error) {
+    showMessage("group-message", `Couldn't look up that group (${error.code || error.message}).`, true);
+    pendingJoin = null;
+  }
+}
+
+function closeJoinOffer() {
+  $("join-offer-card").hidden = true;
+  pendingJoin = null;
+}
+
+$("join-offer-yes").addEventListener("click", async () => {
+  const code = pendingJoin;
+  try {
+    await joinGroup(code);
+    closeJoinOffer();
+    location.hash = `group=${code}`;
+  } catch (error) {
+    showMessage("group-message", `Couldn't join (${error.code || error.message}).`, true);
+  }
+});
+
+$("join-offer-no").addEventListener("click", () => {
+  closeJoinOffer();
+  history.replaceState(null, "", location.pathname);
+});
 
 // ---- Events ----
 
@@ -178,7 +337,87 @@ $("signup-btn").addEventListener("click", async () => {
   }
 });
 
-$("signout-btn").addEventListener("click", () => signOut());
+$("signout-btn").addEventListener("click", () => {
+  history.replaceState(null, "", location.pathname);
+  signOut();
+});
+
+$("group-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-open]");
+  if (button) {
+    location.hash = `group=${button.dataset.open}`;
+  }
+});
+
+$("create-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("group-name").value;
+  const problem = groupNameProblem(name);
+  if (problem) {
+    showMessage("group-message", problem, true);
+    return;
+  }
+  try {
+    const code = await createGroup(name, today());
+    $("group-name").value = "";
+    showMessage("group-message", "");
+    location.hash = `group=${code}`;
+  } catch (error) {
+    showMessage("group-message", `Couldn't create the group (${error.code || error.message}).`, true);
+  }
+});
+
+$("join-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const code = readGroupCode($("join-code").value);
+  if (!code) {
+    showMessage("group-message", "That doesn't look like a group code. Codes are 6 letters and numbers.", true);
+    return;
+  }
+  $("join-code").value = "";
+  pendingJoin = null;
+  if (location.hash === `#join=${code}`) {
+    handleJoinLink(); // same link again: no hashchange event fires
+  } else {
+    location.hash = `join=${code}`;
+  }
+});
+
+$("back-btn").addEventListener("click", () => {
+  location.hash = "";
+});
+
+$("invite-btn").addEventListener("click", async () => {
+  const group = currentGroup();
+  if (!group) {
+    return;
+  }
+  const link = inviteLink(group.code);
+  const text = `Join "${group.name}" on our Daily Scoreboard: ${link} (code ${group.code})`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "Daily Scoreboard", text });
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+    showMessage("invite-message", "Invite link copied. Paste it in your group chat.");
+  } catch {
+    showMessage("invite-message", `Send your friends this link: ${link}`);
+  }
+});
+
+$("leave-btn").addEventListener("click", async () => {
+  const group = currentGroup();
+  if (!group || !window.confirm(`Leave "${group.name}"? Your results stay saved and still count in your other groups.`)) {
+    return;
+  }
+  try {
+    await leaveGroup(group.code);
+    location.hash = "";
+  } catch (error) {
+    showMessage("invite-message", `Couldn't leave (${error.code || error.message}).`, true);
+  }
+});
 
 $("add-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -191,7 +430,6 @@ $("add-form").addEventListener("submit", async (event) => {
   try {
     await saveResult(myName(), parsed, date);
     $("share-text").value = "";
-    $("day-date").value = date;
     showMessage("add-message", `Saved ${GAMES[parsed.game].name} #${parsed.puzzle}: ${describeResult(parsed)}.`);
   } catch (error) {
     showMessage("add-message", `Couldn't save it (${error.code || error.message}). Check your connection and try again.`, true);
@@ -224,15 +462,22 @@ $("day-view").addEventListener("click", async (event) => {
   try {
     await removeResult(date, game);
   } catch (error) {
-    showMessage("add-message", `Couldn't remove it (${error.code || error.message}).`, true);
+    showMessage("invite-message", `Couldn't remove it (${error.code || error.message}).`, true);
   }
 });
 
-$("day-date").addEventListener("change", renderDay);
-$("month-select").addEventListener("change", renderMonths);
+$("day-date").addEventListener("change", render);
+$("month-select").addEventListener("change", render);
+$("day-game").addEventListener("change", render);
+$("month-game").addEventListener("change", render);
+window.addEventListener("hashchange", () => {
+  window.scrollTo(0, 0);
+  render();
+  handleJoinLink();
+});
 
 $("export-btn").addEventListener("click", () => {
-  const data = { exported: new Date().toISOString(), players: state.namesByUid, results: state.entries };
+  const data = { exported: new Date().toISOString(), players: state.namesByUid, groups: state.groups, results: state.entries };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
@@ -243,11 +488,15 @@ $("export-btn").addEventListener("click", () => {
 
 // ---- Start ----
 
+// Already opened from the home screen? Then the install tip isn't needed on the main page.
+if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+  $("install-card").hidden = true;
+}
+
 $("add-date").value = today();
 $("day-date").value = today();
 renderGameLinks();
 refresh();
-$("add-card").classList.add("hidden");
 
 connect({
   onSignedIn: (uid, name) => {
@@ -259,12 +508,9 @@ connect({
     refresh();
   },
   onSignedOut: () => {
-    state.uid = null;
-    state.myName = "";
-    state.signedOut = true;
-    state.namesByUid = {};
-    state.resultDocs = [];
-    setStatus("Sign in to see the scoreboard.");
+    Object.assign(state, { uid: null, myName: "", signedOut: true, namesByUid: {}, resultDocs: [], groups: [], groupsLoaded: false });
+    closeJoinOffer();
+    setStatus("Sign in to see your groups.");
     refresh();
   },
   onPlayers: (namesByUid) => {
@@ -274,6 +520,12 @@ connect({
   onResults: (docs) => {
     state.resultDocs = docs;
     refresh();
+  },
+  onGroups: (groups) => {
+    state.groups = groups;
+    state.groupsLoaded = true;
+    refresh();
+    handleJoinLink();
   },
   onError: (error) => {
     setStatus(`Can't reach the scoreboard right now (${error.code || error.message}).`, "error");

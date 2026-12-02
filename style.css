@@ -104,3 +104,42 @@ tr.winner td { background: var(--win-bg); font-weight: 600; }
 .row button.primary { width: auto; flex: 1; }
 .row button.ghost { flex: 1; }
 button:disabled { opacity: 0.6; cursor: default; }
+
+/* Groups */
+.group-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.group-item {
+  display: block; width: 100%; text-align: left; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: transparent;
+}
+.group-item:hover { border-color: var(--accent); }
+.group-item .name { display: block; font-size: 1.05rem; }
+.group-item .meta { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+details.action { margin-top: 10px; }
+details.action summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 4px 0; }
+details.action form { margin-top: 8px; }
+.group-title { margin: 10px 0 2px; font-size: 1.35rem; }
+.code-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px;
+  background: var(--win-bg); font-size: 0.9rem; letter-spacing: 0.04em;
+}
+.leave-row { text-align: center; margin: 18px 0 0; }
+
+/* Rules / How to use: one tap to open, so the page stays short */
+details.collapse > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+details.collapse > summary::-webkit-details-marker { display: none; }
+details.collapse > summary::after { content: "+"; font-size: 1.4rem; color: var(--muted); line-height: 1; }
+details.collapse[open] > summary::after { content: "–"; }
+details.collapse > summary h2 { margin: 0; }
+details.collapse[open] > summary { margin-bottom: 8px; }
+details.collapse ol.rules { padding-left: 20px; }
+
+/* Day and Month: one table at a time, picked from Total or a game */
+.heading-row .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.heading-row .controls select, .heading-row .controls input { padding: 8px 10px; }
+@media (max-width: 420px) {
+  .heading-row { flex-wrap: wrap; }
+  .heading-row .controls { width: 100%; justify-content: stretch; }
+  .heading-row .controls > * { flex: 1; min-width: 0; }
+}
+details.collapse:not([open]) { padding-top: 14px; padding-bottom: 14px; }
+@media (min-width: 520px) { .game-links { grid-template-columns: repeat(4, 1fr); } }
