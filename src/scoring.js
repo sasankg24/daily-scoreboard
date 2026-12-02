@@ -131,3 +131,27 @@ export function addEntry(entries, entry) {
   );
   return [...others, entry];
 }
+
+/**
+ * Days missed in a stretch of days, per player: a day counts as missed when the player posted
+ * nothing that day (or nothing for one game, if `game` is given). `from` and `to` are
+ * "YYYY-MM-DD" and inclusive; if `to` is before `from` nobody has missed anything yet.
+ */
+export function daysMissed(entries, players, from, to, game = null) {
+  const missed = Object.fromEntries(players.map((p) => [p, 0]));
+  for (let day = from; day <= to; day = nextDay(day)) {
+    for (const player of players) {
+      const posted = entries.some((e) => e.date === day && e.player === player && (!game || e.game === game));
+      if (!posted) {
+        missed[player] += 1;
+      }
+    }
+  }
+  return missed;
+}
+
+function nextDay(isoDate) {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}

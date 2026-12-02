@@ -3,7 +3,7 @@
 // Parsing and scoring live in their own modules, the database in store.js.
 
 import { GAMES, parseShare, describeResult } from "./parsers.js";
-import { dayResults, monthStandings, monthsWithResults } from "./scoring.js";
+import { dayResults, monthStandings, monthsWithResults, daysMissed } from "./scoring.js";
 import {
   toEntries, signUpProblem, authMessage, readGroupCode, groupNameProblem, groupEntries, groupPlayers,
 } from "./records.js";
@@ -128,15 +128,22 @@ function renderDay(entries, players) {
     let html = day.winners.length
       ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
       : `<p class="empty">No winner yet today.</p>`;
-    const rows = players.map((p) => ({
-      player: p,
-      points: day.points[p] || 0,
-      wins: Object.values(day.games).filter((g) => g.winners.includes(p)).length,
-      played: Object.values(day.games).filter((g) => g.entries.some((e) => e.player === p)).length,
-    })).sort((a, b) => b.points - a.points || b.wins - a.wins || a.player.localeCompare(b.player));
-    html += standingsTable(rows, day.winners, [
-      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Played", key: "played" },
-    ]);
+    // One row per player: their score in each game (bold if it won) and the day's points.
+    const short = { wordle: "Wordle", connections: "Conn.", dailytens: "Tens", krillion: "Krillion" };
+    const rows = [...players].sort((a, b) => (day.points[b] || 0) - (day.points[a] || 0) || a.localeCompare(b));
+    html += `<table class="scores"><thead><tr><th>Player</th>${Object.keys(GAMES).map((g) => `<th class="num">${short[g]}</th>`).join("")}<th class="num">Pts</th></tr></thead><tbody>${rows.map((p) => `
+      <tr class="${day.winners.includes(p) ? "winner" : ""}">
+        <td>${escapeHtml(p)}</td>${Object.keys(GAMES).map((g) => {
+          const game = day.games[g];
+          const entry = game && game.entries.find((x) => x.player === p);
+          if (!entry) {
+            return `<td class="num muted">–</td>`;
+          }
+          const text = escapeHtml(describeResult(entry));
+          return `<td class="num">${game.winners.includes(p) ? `<strong>${text}</strong>` : text}</td>`;
+        }).join("")}
+        <td class="num"><strong>${day.points[p] || 0}</strong></td>
+      </tr>`).join("")}</tbody></table>`;
     $("day-view").innerHTML = html + missingNote;
     return;
   }
@@ -153,8 +160,7 @@ function renderDay(entries, players) {
     : `<p class="empty">No winner: everyone failed.</p>`;
   $("day-view").innerHTML = headline + `<table><tbody>${sorted.map((e) => `
       <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
-        <td>${escapeHtml(e.player)}</td>
-        <td class="num">${escapeHtml(describeResult(e))}</td>
+        <td>${escapeHtml(e.player)} <span class="score">${escapeHtml(describeResult(e))}</span></td>
         <td class="num">${e.uid === state.uid
           ? `<button class="small" data-remove="${pick}|${date}" aria-label="Remove my result">✕</button>` : ""}</td>
       </tr>`).join("")}</tbody></table>`;
@@ -167,7 +173,7 @@ function standingsTable(rows, winners, columns) {
     </tbody></table>`;
 }
 
-function renderMonths(entries, players) {
+function renderMonths(entries, players, group) {
   const select = $("month-select");
   const pick = gamePicker("month-game");
   const months = [...new Set([today().slice(0, 7), ...monthsWithResults(entries)])].sort().reverse();
@@ -182,15 +188,25 @@ function renderMonths(entries, players) {
   }
   const isPast = chosen < today().slice(0, 7);
   const table = pick === "total" ? standings : standings.games[pick];
+  // Days missed: days so far this month (from the group's start, through yesterday) with no post.
+  const [y, m] = chosen.split("-").map(Number);
+  const monthEnd = `${chosen}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA");
+  const from = [`${chosen}-01`, group.startDate].sort().at(-1);
+  const to = [monthEnd, yesterday].sort().at(0);
+  const missed = daysMissed(entries, players, from, to, pick === "total" ? null : pick);
+  const withMissed = (rows) => rows.map((r) => ({ ...r, missed: missed[r.player] ?? 0 }));
   const label = pick === "total" ? (isPast ? "Month winner" : "Leading") : `${GAMES[pick].name} ${isPast ? "winner" : "leader"}`;
   let html = table.winners.length
     ? `<div class="banner"><span class="crown">🏆</span> ${label}: ${names(table.winners)}</div>`
     : `<p class="empty">No points yet this month.</p>`;
   html += pick === "total"
-    ? standingsTable(standings.overall, standings.winners, [
-      { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" },
+    ? standingsTable(withMissed(standings.overall), standings.winners, [
+      { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" }, { label: "Missed", key: "missed" },
     ])
-    : standingsTable(table.rows, table.winners, [{ label: "Pts", key: "points" }, { label: "Wins", key: "wins" }]);
+    : standingsTable(withMissed(table.rows), table.winners, [
+      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Missed", key: "missed" },
+    ]);
   $("month-view").innerHTML = html;
 }
 
@@ -201,7 +217,7 @@ function renderGroupView(group) {
   $("group-code").textContent = group.code;
   $("group-members").textContent = players.length ? `Members: ${players.join(", ")}` : "";
   renderDay(entries, players);
-  renderMonths(entries, players);
+  renderMonths(entries, players, group);
 }
 
 function render() {

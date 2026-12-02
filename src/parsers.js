@@ -112,12 +112,24 @@ export function parseShare(text) {
   return null;
 }
 
-/** Human-readable result, e.g. "3 guesses", "X (failed)", "6 right". */
+/**
+ * The score as players write it: "3/6" or "X/6" (Wordle), "1 mistake" (Connections),
+ * "7/10" (Daily Tens), "210" (Krillion). A failed Connections shows "Failed".
+ */
 export function describeResult(entry) {
-  const game = GAMES[entry.game];
-  if (entry.game === "wordle" && entry.failed) {
-    return "X (failed)";
+  switch (entry.game) {
+    case "wordle":
+      return entry.failed ? "X/6" : `${entry.result}/6`;
+    case "connections":
+      if (entry.failed) {
+        return "Failed";
+      }
+      return `${entry.result} ${entry.result === 1 ? "mistake" : "mistakes"}`;
+    case "dailytens":
+      return `${entry.result}/10`;
+    case "krillion":
+      return Number(entry.result).toLocaleString("en-US");
+    default:
+      return String(entry.result);
   }
-  const text = `${entry.result} ${game.unit}`;
-  return entry.failed ? `${text} (failed)` : text;
 }
