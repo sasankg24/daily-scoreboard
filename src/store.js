@@ -2,15 +2,15 @@
 // An account is a name and a password, so a friend can sign in as themselves on any device.
 // The security rules (firestore.rules) only let an account write its own name and results.
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut as firebaseSignOut, updateProfile,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
   getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, serverTimestamp,
   getDoc, updateDoc, query, where, arrayUnion, arrayRemove,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 import { resultId, toResultDoc, loginEmail, LOGIN_DOMAIN, newGroupCode, GROUP_CODE_LENGTH } from "./records.js";
 
 // The web config is public by design; firestore.rules is what protects the data.
@@ -23,7 +23,7 @@ const firebaseConfig = {
   appId: "1:225242823304:web:8b2029d57854e6a0b1bd3d",
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 

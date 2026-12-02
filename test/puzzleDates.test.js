@@ -30,3 +30,10 @@ test("no earlier results and no fixed start means no date", () => {
   assert.equal(puzzleDate("krillion", 125, []), null);
   assert.equal(puzzleDate("wordle", NaN), null);
 });
+
+test("the puzzle number for a day is the reverse of the puzzle's day", async () => {
+  const { puzzleForDate } = await import("../src/puzzleDates.js");
+  assert.equal(puzzleForDate("wordle", "2024-03-15"), 1000);
+  assert.equal(puzzleForDate("krillion", "2026-11-27", [{ game: "krillion", puzzle: 116, date: "2026-11-18" }]), 125);
+  assert.equal(puzzleForDate("krillion", "2026-11-27", []), null);
+});

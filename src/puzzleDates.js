@@ -59,3 +59,12 @@ export function puzzleDate(game, puzzle, resultDocs = []) {
   const zero = PUZZLE_ZERO[game] ? dayNumber(PUZZLE_ZERO[game]) : learnedPuzzleZero(resultDocs, game);
   return zero === null ? null : isoDate(zero + puzzle);
 }
+
+/**
+ * The other way round: which puzzle number a game had on a given day, or null if unknown.
+ * Used when a screenshot shows the score but not the puzzle number.
+ */
+export function puzzleForDate(game, date, resultDocs = []) {
+  const zero = PUZZLE_ZERO[game] ? dayNumber(PUZZLE_ZERO[game]) : learnedPuzzleZero(resultDocs, game);
+  return zero === null ? null : dayNumber(date) - zero;
+}
