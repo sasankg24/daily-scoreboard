@@ -11,7 +11,7 @@ import {
   connect, currentUid, signUp, signIn, signOut, saveResult, removeResult,
   createGroup, findGroup, joinGroup, leaveGroup,
 } from "./store.js";
-import { puzzleDate } from "./puzzleDates.js";
+import { puzzleDate, puzzleForDate } from "./puzzleDates.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -448,6 +448,94 @@ $("share-text").addEventListener("input", () => {
     showMessage("add-message", `${GAMES[parsed.game].name} #${parsed.puzzle} is ${label}'s puzzle, so it counts for that day.`);
   } else {
     showMessage("add-message", "");
+  }
+});
+
+// ---- Screenshot upload: the AI reads it, code checks it, the player confirms before saving ----
+
+let shotFound = [];
+
+function renderShotResults() {
+  const box = $("shot-results");
+  if (!shotFound.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<div class="shot-list">${shotFound.map((r, i) => `
+      <label class="shot-row ${r.puzzle ? "" : "cant"}">
+        <input type="checkbox" data-shot="${i}" ${r.puzzle ? "checked" : "disabled"}>
+        <span class="what"><strong>${GAMES[r.game].name}</strong> ${r.puzzle ? `#${r.puzzle}` : ""} · ${escapeHtml(describeResult(r))}
+          ${r.puzzle ? "" : `<br><small>No puzzle number: paste the share text instead.</small>`}</span>
+        ${r.puzzle ? `<input type="date" data-shot-date="${i}" value="${r.date}" aria-label="Day">` : ""}
+      </label>`).join("")}</div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="primary" id="shot-save">Save checked</button>
+      <button type="button" class="ghost" id="shot-cancel">Cancel</button>
+    </div>`;
+}
+
+$("shot-input").addEventListener("change", async () => {
+  const file = $("shot-input").files[0];
+  $("shot-input").value = "";
+  if (!file) {
+    return;
+  }
+  shotFound = [];
+  renderShotResults();
+  showMessage("shot-message", "Reading your screenshot…");
+  try {
+    const { readScreenshot } = await import("./reader.js"); // loads the AI only when it's used
+    const { results, dropped, unreadable } = await readScreenshot(file);
+    if (unreadable || !results.length) {
+      showMessage("shot-message", "Couldn't find a Wordle, Connections, Daily Tens or Krillion result. Try a clearer screenshot of the result screen, or paste the share text.", true);
+      return;
+    }
+    shotFound = results.map((r) => {
+      // Puzzle number shown: use its own day. Not shown: assume today's puzzle.
+      const puzzle = r.puzzle ?? puzzleForDate(r.game, today(), state.resultDocs);
+      const date = (puzzle && puzzleDate(r.game, puzzle, state.resultDocs)) || today();
+      return { ...r, puzzle, date };
+    });
+    renderShotResults();
+    showMessage("shot-message", `Found ${shotFound.length} ${shotFound.length === 1 ? "result" : "results"}${dropped ? ` (skipped ${dropped} that didn't look right)` : ""}. Check them, then tap Save.`);
+  } catch (error) {
+    showMessage("shot-message", `Couldn't read the screenshot (${error.code || error.message}). You can still paste the share text.`, true);
+  }
+});
+
+$("shot-results").addEventListener("change", (event) => {
+  const i = event.target.dataset.shotDate;
+  if (i !== undefined) {
+    shotFound[Number(i)].date = event.target.value;
+  }
+});
+
+$("shot-results").addEventListener("click", async (event) => {
+  if (event.target.id === "shot-cancel") {
+    shotFound = [];
+    renderShotResults();
+    showMessage("shot-message", "");
+    return;
+  }
+  if (event.target.id !== "shot-save") {
+    return;
+  }
+  const chosen = [...$("shot-results").querySelectorAll("[data-shot]:checked")].map((box) => shotFound[Number(box.dataset.shot)]);
+  if (!chosen.length) {
+    showMessage("shot-message", "Tick at least one result to save.", true);
+    return;
+  }
+  try {
+    for (const r of chosen) {
+      await saveResult(myName(), { game: r.game, puzzle: r.puzzle, result: r.result, failed: r.failed }, r.date);
+    }
+    showMessage("shot-message", `Saved ${chosen.map((r) => `${GAMES[r.game].name} ${describeResult(r)}`).join(", ")}.`);
+    shotFound = [];
+    renderShotResults();
+  } catch (error) {
+    showMessage("shot-message", `Couldn't save (${error.code || error.message}).`, true);
   }
 });
 

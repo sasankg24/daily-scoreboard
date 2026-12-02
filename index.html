@@ -85,6 +85,15 @@
           <button type="submit" class="primary">Save result</button>
           <p id="add-message" class="message" role="status"></p>
         </form>
+        <div class="upload">
+          <p class="or">or</p>
+          <label class="button-like ghost upload-btn">Upload a screenshot
+            <input id="shot-input" type="file" accept="image/*" hidden>
+          </label>
+          <p class="note">Screenshot only your game's result screen, not a group chat. Screenshots are read by Google's Gemini AI, and Google may keep them.</p>
+          <div id="shot-results" hidden></div>
+          <p id="shot-message" class="message" role="status"></p>
+        </div>
       </details>
       </div>
 
