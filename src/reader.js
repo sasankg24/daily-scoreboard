@@ -12,6 +12,7 @@ import { READING_PROMPT, checkReading } from "./readings.js";
 const RECAPTCHA_SITE_KEY = "6Le94TwuAAAAAPV_9_R31UTjpv0vS9iaWfT32ySW";
 // Tried in order: if the first is busy or over its free limit, the next one is used.
 const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+const TIMEOUT_MS = 20000; // per model: a busy model can hang instead of saying no
 const MAX_SIDE = 1280; // shrink big phone screenshots: faster, and plenty to read a score
 
 let models = null;
@@ -20,14 +21,14 @@ function getModels() {
   if (!models) {
     initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
     const ai = getAI(app, { backend: new GoogleAIBackend() });
-    models = MODELS.map((name) => getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0 } }));
+    models = MODELS.map((name) => getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0 } }, { timeout: TIMEOUT_MS }));
   }
   return models;
 }
 
-/** True for "try again later" errors: model overloaded (500/503) or free limit reached (429). */
+/** True for "try again later" errors: overloaded (500/503), free limit reached (429), or too slow. */
 export function isBusy(error) {
-  return /\[(429|500|503)\b|high demand|quota|RESOURCE_EXHAUSTED|overloaded/i.test(String(error?.message));
+  return /\[(429|500|503)\b|high demand|quota|RESOURCE_EXHAUSTED|overloaded|abort|time.?out/i.test(`${error?.name} ${error?.message}`);
 }
 
 /** Shrinks an image file and returns it as base64 JPEG. */
