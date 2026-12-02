@@ -142,3 +142,4 @@ details.collapse ol.rules { padding-left: 20px; }
   .heading-row .controls > * { flex: 1; min-width: 0; }
 }
 details.collapse:not([open]) { padding-top: 14px; padding-bottom: 14px; }
+@media (min-width: 520px) { .game-links { grid-template-columns: repeat(4, 1fr); } }

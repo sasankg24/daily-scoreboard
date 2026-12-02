@@ -229,9 +229,12 @@ function render() {
     return;
   }
   // One "Add your result" box, moved into whichever page is showing.
-  const slot = $(group ? "add-slot-group" : "add-slot-home");
-  if ($("add-card").parentElement !== slot) {
-    slot.appendChild($("add-card"));
+  // The "Add your result" box and the game links are shared, moved into whichever page is showing.
+  for (const [card, home, inGroup] of [["add-card", "add-slot-home", "add-slot-group"], ["games-card", "games-slot-home", "games-slot-group"]]) {
+    const slot = $(group ? inGroup : home);
+    if ($(card).parentElement !== slot) {
+      slot.appendChild($(card));
+    }
   }
   if (group) {
     renderGroupView(group);
