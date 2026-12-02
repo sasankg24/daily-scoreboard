@@ -6,10 +6,11 @@ import { GAMES, parseShare, describeResult, describeAverage } from "./parsers.js
 import { dayResults, monthStandings, monthsWithResults, daysMissed, averageResults } from "./scoring.js";
 import {
   toEntries, signUpProblem, authMessage, readGroupCode, groupNameProblem, groupEntries, groupPlayers,
+  groupGames, gamesToAdd,
 } from "./records.js";
 import {
   connect, currentUid, signUp, signIn, signOut, saveResult, removeResult,
-  createGroup, findGroup, joinGroup, leaveGroup,
+  createGroup, findGroup, joinGroup, leaveGroup, setGroupGames,
 } from "./store.js";
 import { puzzleDate, puzzleForDate } from "./puzzleDates.js";
 
@@ -103,19 +104,53 @@ function renderGroupList() {
   }).join("");
 }
 
-/** Fills a Total-or-game picker once, keeping whatever was chosen. */
-function gamePicker(id) {
+/** Fills a Total-or-game picker with this group's games, keeping whatever was chosen if it's still there. */
+function gamePicker(id, games) {
   const select = $(id);
-  if (!select.options.length) {
+  const wanted = ["total", ...games].join(",");
+  if (select.dataset.games !== wanted) {
+    const chosen = select.value;
     select.innerHTML = `<option value="total">Total</option>`
-      + Object.entries(GAMES).map(([key, g]) => `<option value="${key}">${g.name}</option>`).join("");
+      + games.map((key) => `<option value="${key}">${GAMES[key].name}</option>`).join("");
+    select.dataset.games = wanted;
+    select.value = games.includes(chosen) ? chosen : "total";
   }
   return select.value;
 }
 
-function renderDay(entries, players) {
+function isCreator(group) {
+  return group.createdBy === state.uid;
+}
+
+/** The group's games: links to play them, and (for whoever made the group) adding and removing. */
+function renderGroupGames(group) {
+  const games = groupGames(group);
+  const canEdit = isCreator(group);
+  const addable = gamesToAdd(group);
+  $("add-game-btn").hidden = !canEdit || addable.length === 0;
+  if (!canEdit || addable.length === 0) {
+    $("add-game-list").hidden = true;
+  }
+  if (games.length === 0) {
+    const creator = state.namesByUid[group.createdBy];
+    $("group-game-links").innerHTML = canEdit
+      ? `<p class="empty">No games yet. Tap <strong>+ Add game</strong> to pick the games your group plays.</p>`
+      : `<p class="empty">No games yet. ${creator ? escapeHtml(creator) : "Whoever made this group"} picks the games.</p>`;
+  } else {
+    $("group-game-links").innerHTML = games.map((key) => {
+      const link = `<a href="${GAMES[key].url}" target="_blank" rel="noopener">${GAMES[key].name}</a>`;
+      return canEdit
+        ? `<span class="game-chip">${link}<button type="button" class="small ghost" data-remove-game="${key}" aria-label="Remove ${GAMES[key].name}">✕</button></span>`
+        : link;
+    }).join("");
+  }
+  $("add-game-list").innerHTML = addable
+    .map((key) => `<button type="button" class="ghost" data-add-game="${key}">${GAMES[key].name}</button>`).join("");
+}
+
+function renderDay(entries, players, games) {
   const date = $("day-date").value || today();
-  const pick = gamePicker("day-game");
+  const pick = gamePicker("day-game", games);
   const day = dayResults(entries, date);
   const missing = players.filter((p) => !entries.some((e) => e.date === date && e.player === p));
   const missingNote = missing.length ? `<p class="note" style="margin-top:10px">No results yet from ${names(missing)}.</p>` : "";
@@ -169,7 +204,7 @@ function standingsTable(rows, winners, columns) {
 
 function renderMonths(entries, players, group) {
   const select = $("month-select");
-  const pick = gamePicker("month-game");
+  const pick = gamePicker("month-game", groupGames(group));
   const months = [...new Set([today().slice(0, 7), ...monthsWithResults(entries)])].sort().reverse();
   const chosen = months.includes(select.value) ? select.value : months[0];
   select.innerHTML = months.map((m) => `<option value="${m}">${monthLabel(m)}</option>`).join("");
@@ -211,8 +246,15 @@ function renderGroupView(group) {
   $("group-title").textContent = group.name;
   $("group-code").textContent = group.code;
   $("group-members").textContent = players.length ? `Members: ${players.join(", ")}` : "";
-  renderDay(entries, players);
-  renderMonths(entries, players, group);
+  renderGroupGames(group);
+  // No games yet: nothing to score, so the Day and Month boards wait.
+  const hasGames = groupGames(group).length > 0;
+  $("day-card").hidden = !hasGames;
+  $("month-card").hidden = !hasGames;
+  if (hasGames) {
+    renderDay(entries, players, groupGames(group));
+    renderMonths(entries, players, group);
+  }
 }
 
 function render() {
@@ -229,13 +271,10 @@ function render() {
   if (!signedIn) {
     return;
   }
-  // One "Add your result" box, moved into whichever page is showing.
-  // The "Add your result" box and the game links are shared, moved into whichever page is showing.
-  for (const [card, home, inGroup] of [["add-card", "add-slot-home", "add-slot-group"], ["games-card", "games-slot-home", "games-slot-group"]]) {
-    const slot = $(group ? inGroup : home);
-    if ($(card).parentElement !== slot) {
-      slot.appendChild($(card));
-    }
+  // One "Add your result" box, moved into whichever page is showing. (A group shows its own games.)
+  const slot = $(group ? "add-slot-group" : "add-slot-home");
+  if ($("add-card").parentElement !== slot) {
+    slot.appendChild($("add-card"));
   }
   if (group) {
     renderGroupView(group);
@@ -401,6 +440,39 @@ $("invite-btn").addEventListener("click", async () => {
     showMessage("invite-message", "Invite copied. Paste it in your group chat.");
   } catch {
     showMessage("invite-message", `Send your friends the code ${group.code} and this link: ${link}`);
+  }
+});
+
+$("add-game-btn").addEventListener("click", () => {
+  $("add-game-list").hidden = !$("add-game-list").hidden;
+  showMessage("games-message", "");
+});
+
+/** Saves a group's new list of games. */
+async function changeGames(group, games, done) {
+  try {
+    await setGroupGames(group.code, games);
+    showMessage("games-message", done);
+  } catch (error) {
+    showMessage("games-message", `Couldn't change the games (${error.code || error.message}).`, true);
+  }
+}
+
+$("group-games-card").addEventListener("click", async (event) => {
+  const group = currentGroup();
+  if (!group || !isCreator(group)) {
+    return;
+  }
+  const add = event.target.closest("[data-add-game]")?.dataset.addGame;
+  const remove = event.target.closest("[data-remove-game]")?.dataset.removeGame;
+  if (add) {
+    $("add-game-list").hidden = true;
+    await changeGames(group, [...groupGames(group), add], `Added ${GAMES[add].name}.`);
+  } else if (remove) {
+    if (!window.confirm(`Remove ${GAMES[remove].name} from "${group.name}"? Its results stop counting here, but nothing is deleted. You can add it back later.`)) {
+      return;
+    }
+    await changeGames(group, groupGames(group).filter((g) => g !== remove), `Removed ${GAMES[remove].name}.`);
   }
 });
 

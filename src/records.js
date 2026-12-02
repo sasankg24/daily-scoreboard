@@ -161,10 +161,25 @@ export function groupNameProblem(name) {
   return "";
 }
 
-/** The entries that count in a group: its members' results, from the group's start date on. */
+/**
+ * The games a group plays, in the order they were added. A group made before groups chose their
+ * games has no list, and plays every game.
+ */
+export function groupGames(group) {
+  return Array.isArray(group.games) ? group.games.filter((g) => GAMES[g]) : Object.keys(GAMES);
+}
+
+/** The games a group could still add. */
+export function gamesToAdd(group) {
+  const chosen = new Set(groupGames(group));
+  return Object.keys(GAMES).filter((g) => !chosen.has(g));
+}
+
+/** The entries that count in a group: its members' results in its games, from its start date on. */
 export function groupEntries(entries, group) {
   const members = new Set(group.members || []);
-  return entries.filter((e) => members.has(e.uid) && e.date >= group.startDate);
+  const games = new Set(groupGames(group));
+  return entries.filter((e) => members.has(e.uid) && games.has(e.game) && e.date >= group.startDate);
 }
 
 /** The names of a group's members, one per name ignoring case. */
