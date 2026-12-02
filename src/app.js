@@ -257,7 +257,10 @@ async function handleJoinLink() {
   }
   pendingJoin = join;
   if (state.groups.some((g) => g.code === join)) {
-    location.hash = `group=${join}`;
+    // Already a member: just land on the home page.
+    history.replaceState(null, "", location.pathname);
+    pendingJoin = null;
+    render();
     return;
   }
   try {
@@ -287,7 +290,9 @@ $("join-offer-yes").addEventListener("click", async () => {
   try {
     await joinGroup(code);
     closeJoinOffer();
-    location.hash = `group=${code}`;
+    history.replaceState(null, "", location.pathname);
+    showMessage("group-message", "You joined the group. Tap it below to see its scoreboard.");
+    render();
   } catch (error) {
     showMessage("group-message", `Couldn't join (${error.code || error.message}).`, true);
   }
