@@ -63,7 +63,7 @@ service cloud.firestore {
       allow create: if hasAccount()
         && code.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['name', 'members', 'createdBy', 'games', 'startDate', 'createdAt'])
-        && request.resource.data.games == []
+        && (!('games' in request.resource.data) || request.resource.data.games == [])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
         && request.resource.data.name.size() <= 30
