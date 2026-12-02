@@ -220,7 +220,7 @@ function render() {
 
   const { join } = route();
   $("join-hint").classList.toggle("hidden", !(state.signedOut && join));
-  $("join-hint").textContent = join ? `Sign in or create an account to join group ${join}.` : "";
+  $("join-hint").textContent = join ? "Sign in or create an account." : "";
 
   const group = signedIn ? currentGroup() : null;
   $("home-view").classList.toggle("hidden", !signedIn || Boolean(group));
