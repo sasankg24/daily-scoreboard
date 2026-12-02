@@ -2,8 +2,8 @@
 // result) or one group's scoreboard (#group=CODE). Friends join a group by typing its invite code.
 // Parsing and scoring live in their own modules, the database in store.js.
 
-import { GAMES, parseShare, describeResult } from "./parsers.js";
-import { dayResults, monthStandings, monthsWithResults, daysMissed } from "./scoring.js";
+import { GAMES, parseShare, describeResult, describeAverage } from "./parsers.js";
+import { dayResults, monthStandings, monthsWithResults, daysMissed, averageResults } from "./scoring.js";
 import {
   toEntries, signUpProblem, authMessage, readGroupCode, groupNameProblem, groupEntries, groupPlayers,
 } from "./records.js";
@@ -189,7 +189,8 @@ function renderMonths(entries, players, group) {
   const from = [`${chosen}-01`, group.startDate].sort().at(-1);
   const to = [monthEnd, yesterday].sort().at(0);
   const missed = daysMissed(entries, players, from, to, pick === "total" ? null : pick);
-  const withMissed = (rows) => rows.map((r) => ({ ...r, missed: missed[r.player] ?? 0 }));
+  const averages = pick === "total" ? {} : averageResults(entries.filter((e) => e.date.startsWith(chosen)), players, pick);
+  const withMissed = (rows) => rows.map((r) => ({ ...r, missed: missed[r.player] ?? 0, avg: describeAverage(pick, averages[r.player]) }));
   const label = pick === "total" ? (isPast ? "Month winner" : "Leading") : `${GAMES[pick].name} ${isPast ? "winner" : "leader"}`;
   let html = table.winners.length
     ? `<div class="banner"><span class="crown">🏆</span> ${label}: ${names(table.winners)}</div>`
@@ -199,7 +200,7 @@ function renderMonths(entries, players, group) {
       { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" }, { label: "Missed", key: "missed" },
     ])
     : standingsTable(withMissed(table.rows), table.winners, [
-      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Missed", key: "missed" },
+      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Avg", key: "avg" }, { label: "Missed", key: "missed" },
     ]);
   $("month-view").innerHTML = html;
 }

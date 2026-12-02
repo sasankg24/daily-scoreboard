@@ -100,3 +100,15 @@ test("scores show the way players write them", async () => {
   assert.equal(describeResult({ game: "connections", result: 4, failed: true }), "Failed");
   assert.equal(describeResult({ game: "krillion", result: 1210 }), "1,210");
 });
+
+test("a game's monthly average counts only finished games, written like the game's scores", async () => {
+  const { averageResults } = await import("../src/scoring.js");
+  const { describeAverage } = await import("../src/parsers.js");
+  const entries = [e("A", "wordle", 3), e("A", "wordle", 4), e("A", "wordle", 7, "2026-11-09", true), e("B", "dailytens", 7)];
+  const avg = averageResults(entries, ["A", "B"], "wordle");
+  assert.deepEqual(avg, { A: 3.5, B: null });
+  assert.equal(describeAverage("wordle", avg.A), "3.5/6");
+  assert.equal(describeAverage("wordle", avg.B), "–");
+  assert.equal(describeAverage("dailytens", 7.25), "7.3/10");
+  assert.equal(describeAverage("krillion", 1049.6), "1,050");
+});
