@@ -128,22 +128,16 @@ function renderDay(entries, players) {
     let html = day.winners.length
       ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
       : `<p class="empty">No winner yet today.</p>`;
-    // One row per player: their score in each game (bold if it won) and the day's points.
-    const short = { wordle: "Wordle", connections: "Conn.", dailytens: "Tens", krillion: "Krillion" };
-    const rows = [...players].sort((a, b) => (day.points[b] || 0) - (day.points[a] || 0) || a.localeCompare(b));
-    html += `<table class="scores"><thead><tr><th>Player</th>${Object.keys(GAMES).map((g) => `<th class="num">${short[g]}</th>`).join("")}<th class="num">Pts</th></tr></thead><tbody>${rows.map((p) => `
-      <tr class="${day.winners.includes(p) ? "winner" : ""}">
-        <td>${escapeHtml(p)}</td>${Object.keys(GAMES).map((g) => {
-          const game = day.games[g];
-          const entry = game && game.entries.find((x) => x.player === p);
-          if (!entry) {
-            return `<td class="num muted">–</td>`;
-          }
-          const text = escapeHtml(describeResult(entry));
-          return `<td class="num">${game.winners.includes(p) ? `<strong>${text}</strong>` : text}</td>`;
-        }).join("")}
-        <td class="num"><strong>${day.points[p] || 0}</strong></td>
-      </tr>`).join("")}</tbody></table>`;
+    // Total: just each player's points for the day. The scores themselves are under each game.
+    const rows = players.map((p) => ({
+      player: p,
+      points: day.points[p] || 0,
+      wins: Object.values(day.games).filter((g) => g.winners.includes(p)).length,
+      played: Object.values(day.games).filter((g) => g.entries.some((e) => e.player === p)).length,
+    })).sort((a, b) => b.points - a.points || b.wins - a.wins || a.player.localeCompare(b.player));
+    html += standingsTable(rows, day.winners, [
+      { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Played", key: "played" },
+    ]);
     $("day-view").innerHTML = html + missingNote;
     return;
   }
