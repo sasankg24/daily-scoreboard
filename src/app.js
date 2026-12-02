@@ -3,7 +3,7 @@
 // Parsing and scoring live in their own modules, the database in store.js.
 
 import { GAMES, parseShare, describeResult, describeAverage } from "./parsers.js";
-import { dayResults, monthStandings, monthsWithResults, daysMissed, averageResults } from "./scoring.js";
+import { dayResults, monthStandings, monthsWithResults, daysMissed, averageResults, rankOf, canWin } from "./scoring.js";
 import {
   toEntries, signUpProblem, authMessage, readGroupCode, groupNameProblem, groupEntries, groupPlayers,
   groupGames, gamesToAdd,
@@ -183,10 +183,10 @@ function renderDay(entries, players, games) {
     return;
   }
   const sorted = [...result.entries].sort((a, b) =>
-    (a.failed - b.failed) || (GAMES[pick].lowerIsBetter ? a.result - b.result : b.result - a.result));
+    (canWin(b) - canWin(a)) || (rankOf(b) - rankOf(a)));
   const headline = result.winners.length
     ? `<div class="banner"><span class="crown">👑</span> ${names(result.winners)} +${result.points}</div>`
-    : `<p class="empty">No winner: everyone failed.</p>`;
+    : `<p class="empty">No winner: ${pick === "connections" ? "nobody solved a group" : "everyone failed"}.</p>`;
   $("day-view").innerHTML = headline + `<table><tbody>${sorted.map((e) => `
       <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
         <td>${escapeHtml(e.player)} <span class="score">${escapeHtml(describeResult(e))}</span></td>
@@ -602,7 +602,7 @@ $("shot-results").addEventListener("click", async (event) => {
   }
   try {
     for (const r of chosen) {
-      await saveResult(myName(), { game: r.game, puzzle: r.puzzle, result: r.result, failed: r.failed }, r.date);
+      await saveResult(myName(), { game: r.game, puzzle: r.puzzle, result: r.result, failed: r.failed, solved: r.solved }, r.date);
     }
     showMessage("shot-message", `Saved ${chosen.map((r) => `${GAMES[r.game].name} ${describeResult(r)}`).join(", ")}.`);
     shotFound = [];

@@ -52,7 +52,7 @@ Puzzle #512
 🟩🟩🟩🟩
 🟦🟦🟦🟦
 🟪🟪🟪🟪`;
-  assert.deepEqual(parseShare(text), { game: "connections", puzzle: 512, result: 1, failed: false });
+  assert.deepEqual(parseShare(text), { game: "connections", puzzle: 512, result: 1, failed: false, solved: 4 });
 });
 
 test("Connections: four mistakes without solving is a failed game", () => {

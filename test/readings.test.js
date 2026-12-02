@@ -12,7 +12,7 @@ test("a good reading becomes results shaped like a pasted share", () => {
   assert.deepEqual(checkReading(text).results, [
     { game: "wordle", puzzle: 1992, result: 3, failed: false },
     { game: "dailytens", puzzle: 932, result: 8, failed: false },
-    { game: "connections", puzzle: 900, result: 1, failed: false },
+    { game: "connections", puzzle: 900, result: 1, failed: false, solved: 4 },
     { game: "krillion", puzzle: 130, result: 1210, failed: false },
   ]);
 });

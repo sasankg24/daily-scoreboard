@@ -81,6 +81,7 @@ export function toResultDoc(uid, player, parsed, date, submittedAt) {
     puzzle: Math.trunc(parsed.puzzle),
     result: parsed.result,
     failed: Boolean(parsed.failed),
+    ...(parsed.game === "connections" && Number.isInteger(parsed.solved) ? { solved: parsed.solved } : {}),
     date,
     submittedAt,
   };
@@ -100,6 +101,7 @@ export function toEntries(resultDocs, namesByUid) {
       puzzle: d.puzzle,
       result: d.result,
       failed: d.failed,
+      ...(Number.isInteger(d.solved) ? { solved: d.solved } : {}),
       date: d.date,
     }));
 }

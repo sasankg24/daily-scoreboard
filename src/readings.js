@@ -68,7 +68,7 @@ function checkOne(item) {
       if (!isInt(mistakes, 0, 4) || !isInt(solved, 0, 4)) {
         return null;
       }
-      return { game: "connections", puzzle, result: mistakes, failed: solved < 4 };
+      return { game: "connections", puzzle, result: mistakes, failed: solved < 4, solved };
     }
     case "dailytens":
       return isInt(item.dailytens_right, 0, 10) ? { game: "dailytens", puzzle, result: item.dailytens_right, failed: false } : null;
