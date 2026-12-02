@@ -24,7 +24,6 @@
   <main>
     <section class="card hidden" id="signin-card">
       <h2>Sign in</h2>
-      <p id="join-hint" class="banner hidden"></p>
       <p class="note">Use the same name and password on any phone or computer. New here? Pick a name your friends know you by and choose <strong>Create account</strong>.</p>
       <form id="signin-form">
         <label>Name
@@ -65,7 +64,7 @@
         <details class="action" id="join-details">
           <summary>Join a group</summary>
           <form id="join-form" class="row">
-            <input id="join-code" type="text" placeholder="Invite code or link" aria-label="Invite code or link" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+            <input id="join-code" type="text" placeholder="Invite code, e.g. K7Q2PX" aria-label="Invite code" maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
             <button type="submit">Join</button>
           </form>
         </details>
@@ -110,7 +109,7 @@
         <p class="note" id="group-members"></p>
         <div class="row wrap">
           <span class="code-chip">Code <strong id="group-code"></strong></span>
-          <button type="button" id="invite-btn" class="ghost">Invite friends</button>
+          <button type="button" id="invite-btn" class="ghost">Share invite code</button>
         </div>
         <p id="invite-message" class="message" role="status"></p>
       </section>
@@ -148,7 +147,7 @@
       <h3>How to use it</h3>
       <ol class="rules">
         <li>Sign in with your name and password (the same on any device).</li>
-        <li>Create a group, or join one with a friend's invite code or link. You can be in more than one.</li>
+        <li>Create a group, or join one by typing a friend's 6-character invite code. You can be in more than one.</li>
         <li>Play a game, tap its Share button, and paste the result under <strong>Add your result</strong>. It counts in all your groups.</li>
         <li>Open a group to see today's winners and the month's standings.</li>
       </ol>

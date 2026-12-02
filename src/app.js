@@ -1,5 +1,5 @@
 // The page. Signed out: the sign-in card. Signed in: home (your groups, create or join one, add a
-// result) or one group's scoreboard (#group=CODE). An invite link is #join=CODE.
+// result) or one group's scoreboard (#group=CODE). Friends join a group by typing its invite code.
 // Parsing and scoring live in their own modules, the database in store.js.
 
 import { GAMES, parseShare, describeResult } from "./parsers.js";
@@ -20,7 +20,7 @@ const state = {
   uid: null, signedOut: false, myName: "", namesByUid: {}, resultDocs: [], entries: [], groups: [],
   groupsLoaded: false,
 };
-// The group an invite link points at, while we ask whether to join it.
+// The group code typed into "Join a group", while we ask whether to join it.
 let pendingJoin = null;
 
 function today() {
@@ -56,22 +56,15 @@ function myName() {
   return state.namesByUid[state.uid] || state.myName;
 }
 
-function inviteLink(code) {
-  return `${location.origin}${location.pathname}#join=${code}`;
+function siteLink() {
+  return `${location.origin}${location.pathname}`;
 }
 
-/** What the address bar asks for: { group } to open one, { join } from an invite link, or {}. */
+/** What the address bar asks for: { group } to open one, or {} for the home page. */
 function route() {
-  const hash = location.hash.slice(1);
-  const [key, value] = hash.split("=");
+  const [key, value] = location.hash.slice(1).split("=");
   const code = readGroupCode(value);
-  if (key === "group" && code) {
-    return { group: code };
-  }
-  if (key === "join" && code) {
-    return { join: code };
-  }
-  return {};
+  return key === "group" && code ? { group: code } : {};
 }
 
 function currentGroup() {
@@ -218,9 +211,6 @@ function render() {
   $("me-line").classList.toggle("hidden", !signedIn);
   $("me-name").textContent = myName();
 
-  const { join } = route();
-  $("join-hint").classList.toggle("hidden", !(state.signedOut && join));
-  $("join-hint").textContent = join ? "Sign in or create an account." : "";
 
   const group = signedIn ? currentGroup() : null;
   $("home-view").classList.toggle("hidden", !signedIn || Boolean(group));
@@ -248,35 +238,28 @@ function refresh() {
   render();
 }
 
-// ---- Joining from an invite link ----
+// ---- Joining with an invite code ----
 
-async function handleJoinLink() {
-  const { join } = route();
-  if (!join || !state.uid || !state.groupsLoaded || pendingJoin === join) {
-    return;
-  }
-  pendingJoin = join;
-  if (state.groups.some((g) => g.code === join)) {
-    // Already a member: just land on the home page.
-    history.replaceState(null, "", location.pathname);
-    pendingJoin = null;
-    render();
+/** Looks up a typed code and asks whether to join that group. */
+async function offerJoin(code) {
+  if (state.groups.some((g) => g.code === code)) {
+    showMessage("group-message", "You're already in that group.");
     return;
   }
   try {
-    const group = await findGroup(join);
+    const group = await findGroup(code);
     if (!group) {
-      showMessage("group-message", `There's no group with code ${join}. Check the link with your friend.`, true);
-      history.replaceState(null, "", location.pathname);
-      pendingJoin = null;
+      showMessage("group-message", `There's no group with code ${code}. Check the code with your friend.`, true);
       return;
     }
+    pendingJoin = code;
     const count = (group.members || []).length;
     $("join-offer-text").textContent = `Join "${group.name}" (${count} ${count === 1 ? "member" : "members"})? Your results will count on its scoreboard.`;
     $("join-offer-card").hidden = false;
+    showMessage("group-message", "");
+    window.scrollTo(0, 0);
   } catch (error) {
-    showMessage("group-message", `Couldn't look up that group (${error.code || error.message}).`, true);
-    pendingJoin = null;
+    showMessage("group-message", `Couldn't look up that code (${error.code || error.message}).`, true);
   }
 }
 
@@ -290,7 +273,6 @@ $("join-offer-yes").addEventListener("click", async () => {
   try {
     await joinGroup(code);
     closeJoinOffer();
-    history.replaceState(null, "", location.pathname);
     showMessage("group-message", "You joined the group. Tap it below to see its scoreboard.");
     render();
   } catch (error) {
@@ -298,10 +280,7 @@ $("join-offer-yes").addEventListener("click", async () => {
   }
 });
 
-$("join-offer-no").addEventListener("click", () => {
-  closeJoinOffer();
-  history.replaceState(null, "", location.pathname);
-});
+$("join-offer-no").addEventListener("click", closeJoinOffer);
 
 // ---- Events ----
 
@@ -380,12 +359,7 @@ $("join-form").addEventListener("submit", async (event) => {
     return;
   }
   $("join-code").value = "";
-  pendingJoin = null;
-  if (location.hash === `#join=${code}`) {
-    handleJoinLink(); // same link again: no hashchange event fires
-  } else {
-    location.hash = `join=${code}`;
-  }
+  offerJoin(code);
 });
 
 $("back-btn").addEventListener("click", () => {
@@ -397,17 +371,17 @@ $("invite-btn").addEventListener("click", async () => {
   if (!group) {
     return;
   }
-  const link = inviteLink(group.code);
-  const text = `Join "${group.name}" on our Daily Scoreboard: ${link} (code ${group.code})`;
+  const link = siteLink();
+  const text = `Join "${group.name}" on our Daily Scoreboard. Sign in at ${link}, tap "Join a group" and enter the code ${group.code}`;
   try {
     if (navigator.share) {
       await navigator.share({ title: "Daily Scoreboard", text });
       return;
     }
     await navigator.clipboard.writeText(text);
-    showMessage("invite-message", "Invite link copied. Paste it in your group chat.");
+    showMessage("invite-message", "Invite copied. Paste it in your group chat.");
   } catch {
-    showMessage("invite-message", `Send your friends this link: ${link}`);
+    showMessage("invite-message", `Send your friends the code ${group.code} and this link: ${link}`);
   }
 });
 
@@ -478,7 +452,6 @@ $("month-game").addEventListener("change", render);
 window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
   render();
-  handleJoinLink();
 });
 
 $("export-btn").addEventListener("click", () => {
@@ -530,7 +503,6 @@ connect({
     state.groups = groups;
     state.groupsLoaded = true;
     refresh();
-    handleJoinLink();
   },
   onError: (error) => {
     setStatus(`Can't reach the scoreboard right now (${error.code || error.message}).`, "error");
