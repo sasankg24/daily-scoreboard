@@ -155,3 +155,16 @@ function nextDay(isoDate) {
   d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Each player's average result for one game over some entries, counting only games they
+ * finished (a failed Wordle or Connections is left out). Returns {player: average or null}.
+ */
+export function averageResults(entries, players, game) {
+  const out = {};
+  for (const player of players) {
+    const mine = entries.filter((e) => e.player === player && e.game === game && !e.failed);
+    out[player] = mine.length ? mine.reduce((sum, e) => sum + e.result, 0) / mine.length : null;
+  }
+  return out;
+}

@@ -133,3 +133,21 @@ export function describeResult(entry) {
       return String(entry.result);
   }
 }
+
+/** An average score written like the game's own scores: "3.8/6", "7.5/10", "1.2 mistakes", "1,050". */
+export function describeAverage(game, average) {
+  if (average === null || average === undefined) {
+    return "–";
+  }
+  const one = (n) => (Math.round(n * 10) / 10).toString();
+  switch (game) {
+    case "wordle":
+      return `${one(average)}/6`;
+    case "dailytens":
+      return `${one(average)}/10`;
+    case "connections":
+      return `${one(average)} ${average === 1 ? "mistake" : "mistakes"}`;
+    default:
+      return Math.round(average).toLocaleString("en-US");
+  }
+}
