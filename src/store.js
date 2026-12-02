@@ -108,7 +108,7 @@ export function removeResult(date, game) {
   return deleteDoc(doc(db, "results", resultId(date, game, currentUid())));
 }
 
-// ---- Groups: groups/{code} = { name, members: [uid], createdBy, startDate, createdAt } ----
+// ---- Groups: groups/{code} = { name, members: [uid], createdBy, games: [game], startDate, createdAt } ----
 
 /** Creates a group with this account as its only member. Returns its code. */
 export async function createGroup(name, startDate) {
@@ -119,7 +119,7 @@ export async function createGroup(name, startDate) {
     if ((await getDoc(ref)).exists()) {
       continue; // that code is taken; try another
     }
-    await setDoc(ref, { name: name.trim(), members: [uid], createdBy: uid, startDate, createdAt: serverTimestamp() });
+    await setDoc(ref, { name: name.trim(), members: [uid], createdBy: uid, games: [], startDate, createdAt: serverTimestamp() });
     return code;
   }
   throw new Error("Couldn't find a free group code. Try again.");
@@ -134,6 +134,11 @@ export async function findGroup(code) {
 /** Adds this account to a group. The rules only let an account add or remove itself. */
 export function joinGroup(code) {
   return updateDoc(doc(db, "groups", code), { members: arrayUnion(currentUid()) });
+}
+
+/** Sets which games a group plays. The rules only let the group's creator do this. */
+export function setGroupGames(code, games) {
+  return updateDoc(doc(db, "groups", code), { games });
 }
 
 export function leaveGroup(code) {

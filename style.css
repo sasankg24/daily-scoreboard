@@ -60,6 +60,11 @@ h3 { margin: 16px 0 6px; font-size: 0.95rem; }
   border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600;
 }
 .game-links a:hover { border-color: var(--accent); }
+.game-links .game-chip { display: flex; align-items: stretch; gap: 4px; }
+.game-links .game-chip a { flex: 1; }
+.game-links .game-chip button { padding: 0 10px; }
+.add-game-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+.add-game-list button { width: 100%; }
 
 label { display: block; margin-bottom: 12px; font-weight: 600; font-size: 0.9rem; }
 input, select, textarea, button, .button-like {
@@ -76,7 +81,7 @@ button.primary { width: 100%; background: var(--accent); color: var(--accent-tex
 button.ghost, .ghost { background: transparent; }
 button.small { padding: 2px 8px; font-size: 0.8rem; color: var(--muted); }
 
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 .message { min-height: 1.2em; margin: 10px 0 0; font-size: 0.9rem; }
 .message.error { color: var(--error); }
 .message.ok { color: var(--accent); }

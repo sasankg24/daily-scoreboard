@@ -123,10 +123,19 @@
         <p id="invite-message" class="message" role="status"></p>
       </section>
 
-      <div id="add-slot-group"></div>
-      <div id="games-slot-group"></div>
+      <section class="card" id="group-games-card">
+        <div class="heading-row">
+          <h2>Games</h2>
+          <button type="button" id="add-game-btn" class="small">+ Add game</button>
+        </div>
+        <div id="group-game-links" class="game-links"></div>
+        <div id="add-game-list" class="add-game-list" hidden></div>
+        <p id="games-message" class="message" role="status"></p>
+      </section>
 
-      <section class="card">
+      <div id="add-slot-group"></div>
+
+      <section class="card" id="day-card">
         <div class="heading-row">
           <h2>Day</h2>
           <div class="controls">
@@ -137,7 +146,7 @@
         <div id="day-view"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="month-card">
         <div class="heading-row">
           <h2>Month</h2>
           <div class="controls">
@@ -158,6 +167,7 @@
         <li>Sign in with your name and password (the same on any device).</li>
         <li>Create a group, or join one by typing a friend's 6-character invite code. You can be in more than one.</li>
         <li>Play a game, tap its Share button, and paste the result under <strong>Add your result</strong>. It counts in all your groups.</li>
+        <li>Whoever creates a group picks its games with <strong>+ Add game</strong>. Only those games count on its scoreboard.</li>
         <li>Open a group to see today's winners and the month's standings.</li>
       </ol>
       <h3>Rules</h3>
