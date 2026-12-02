@@ -112,3 +112,10 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
 - Tested in the browser with my own account: created a group, posted a Wordle, and it scored in
   the group's Day board. 37 tests pass (5 new for groups). Drafted with Claude.
 - Next: send the invite link to the group so everyone joins, then the Week 4 screenshot reader.
+
+## 2026-12-01 (evening): invite code only
+- Joining a group is now by typing its 6-character code under "Join a group" only; invite links
+  (`#join=CODE`) are gone. "Share invite code" sends the site link plus the code. The site asks
+  "Join <group>?" before adding anyone.
+- Cleared the database for a fresh start on Dec 2: deleted the test group, all results and all
+  player entries, and my test login.
