@@ -79,3 +79,24 @@ test("Q2: a month tie on points goes to more game wins, and is shared if still t
   assert.deepEqual(nov.overall.map((r) => [r.player, r.points, r.wins]), [["B", 2, 2], ["C", 2, 2], ["A", 2, 1]]);
   assert.deepEqual(nov.winners, ["B", "C"]);
 });
+
+test("days missed counts days a player posted nothing, overall or for one game", async () => {
+  const { daysMissed } = await import("../src/scoring.js");
+  const entries = [
+    e("A", "wordle", 3, "2026-12-02"), e("A", "krillion", 200, "2026-12-03"),
+    e("B", "wordle", 4, "2026-12-02"),
+  ];
+  assert.deepEqual(daysMissed(entries, ["A", "B"], "2026-12-02", "2026-12-04"), { A: 1, B: 2 });
+  assert.deepEqual(daysMissed(entries, ["A", "B"], "2026-12-02", "2026-12-04", "wordle"), { A: 2, B: 2 });
+  assert.deepEqual(daysMissed(entries, ["A"], "2026-12-02", "2026-12-01"), { A: 0 });
+});
+
+test("scores show the way players write them", async () => {
+  const { describeResult } = await import("../src/parsers.js");
+  assert.equal(describeResult({ game: "dailytens", result: 7 }), "7/10");
+  assert.equal(describeResult({ game: "wordle", result: 3 }), "3/6");
+  assert.equal(describeResult({ game: "wordle", result: 7, failed: true }), "X/6");
+  assert.equal(describeResult({ game: "connections", result: 1 }), "1 mistake");
+  assert.equal(describeResult({ game: "connections", result: 4, failed: true }), "Failed");
+  assert.equal(describeResult({ game: "krillion", result: 1210 }), "1,210");
+});

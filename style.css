@@ -143,3 +143,10 @@ details.collapse ol.rules { padding-left: 20px; }
 }
 details.collapse:not([open]) { padding-top: 14px; padding-bottom: 14px; }
 @media (min-width: 520px) { .game-links { grid-template-columns: repeat(4, 1fr); } }
+
+/* Scores */
+.score { color: var(--muted); font-weight: 600; margin-left: 6px; font-variant-numeric: tabular-nums; }
+tr.winner .score { color: var(--accent); }
+td.muted { color: var(--muted); }
+table.scores th, table.scores td { padding-left: 4px; padding-right: 4px; }
+table.scores { font-size: 0.88rem; }
