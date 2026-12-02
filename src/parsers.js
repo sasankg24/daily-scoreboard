@@ -15,6 +15,10 @@ export const GAMES = {
     url: "https://www.nytimes.com/games/connections",
     unit: "mistakes",
     lowerIsBetter: true,
+    // Most groups solved wins, then fewest mistakes. So a failed game can still win, if it
+    // solved at least one group and nobody did better.
+    rank: (e) => solvedOf(e) * 10 - e.result,
+    canWin: (e) => solvedOf(e) >= 1,
   },
   dailytens: {
     name: "Daily Tens",
@@ -29,6 +33,14 @@ export const GAMES = {
     lowerIsBetter: false,
   },
 };
+
+/**
+ * Connections groups solved (0-4). Results saved before this was stored count a finished game as
+ * 4 and a failed one as 0.
+ */
+export function solvedOf(entry) {
+  return Number.isInteger(entry.solved) ? entry.solved : entry.failed ? 0 : 4;
+}
 
 /** Wordle 1,234 3/6 (X/6 = failed; a trailing * marks hard mode). */
 function parseWordle(text) {
@@ -61,6 +73,7 @@ function parseConnections(text) {
     puzzle: Number(m[1].replace(/,/g, "")),
     result: mistakes,
     failed: solved < 4,
+    solved,
   };
 }
 
@@ -114,7 +127,7 @@ export function parseShare(text) {
 
 /**
  * The score as players write it: "3/6" or "X/6" (Wordle), "1 mistake" (Connections),
- * "7/10" (Daily Tens), "210" (Krillion). A failed Connections shows "Failed".
+ * "7/10" (Daily Tens), "210" (Krillion). A failed Connections shows "Failed, 2/4 groups".
  */
 export function describeResult(entry) {
   switch (entry.game) {
@@ -122,7 +135,7 @@ export function describeResult(entry) {
       return entry.failed ? "X/6" : `${entry.result}/6`;
     case "connections":
       if (entry.failed) {
-        return "Failed";
+        return Number.isInteger(entry.solved) ? `Failed, ${entry.solved}/4 groups` : "Failed";
       }
       return `${entry.result} ${entry.result === 1 ? "mistake" : "mistakes"}`;
     case "dailytens":

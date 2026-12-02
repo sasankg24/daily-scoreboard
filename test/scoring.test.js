@@ -112,3 +112,19 @@ test("a game's monthly average counts only finished games, written like the game
   assert.equal(describeAverage("dailytens", 7.25), "7.3/10");
   assert.equal(describeAverage("krillion", 1049.6), "1,050");
 });
+
+test("Connections: most groups solved wins, then fewest mistakes; a failed game can still win", () => {
+  const c = (player, solved, mistakes) => ({ player, game: "connections", result: mistakes, failed: solved < 4, solved });
+  // Everyone failed: the one who solved the most groups wins.
+  assert.deepEqual(gameWinners([c("A", 2, 4), c("B", 1, 4), c("C", 0, 4)]).winners, ["A"]);
+  // Same groups solved: fewer mistakes wins.
+  assert.deepEqual(gameWinners([c("A", 4, 3), c("B", 4, 1)]).winners, ["B"]);
+  // A finished game beats a failed one with fewer mistakes.
+  assert.deepEqual(gameWinners([c("A", 4, 3), c("B", 3, 4)]).winners, ["A"]);
+  // Tied on both: both win.
+  assert.deepEqual(gameWinners([c("A", 3, 4), c("B", 3, 4)]), { winners: ["A", "B"], points: 1 });
+  // Nobody solved a group: no winner.
+  assert.deepEqual(gameWinners([c("A", 0, 4), c("B", 0, 4)]).winners, []);
+  // Old results with no groups count: finished = 4, failed = 0.
+  assert.deepEqual(gameWinners([{ player: "A", game: "connections", result: 4, failed: true }, c("B", 1, 4)]).winners, ["B"]);
+});

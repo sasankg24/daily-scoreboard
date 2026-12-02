@@ -17,7 +17,7 @@ from Snapchat.
 | Game | Best result | Read from the share text |
 |---|---|---|
 | Wordle | fewest guesses (X = failed) | `Wordle 1,234 3/6` |
-| Connections | fewest mistakes | count of mixed-color rows |
+| Connections | most groups solved, then fewest mistakes (a failed game can win if it solved a group) | count of mixed-color rows |
 | Daily Tens | most right (out of 10) | `DailyTens #916`, then count the 🏆 (right) vs ❌ (wrong) |
 | Krillion | highest score | `Krillion #116 🦐`, score is the number on the next line (`210`) |
 

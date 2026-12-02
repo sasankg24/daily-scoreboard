@@ -6,27 +6,29 @@ import { GAMES } from "./parsers.js";
 const SOLO_WIN_POINTS = 2;
 const TIED_WIN_POINTS = 1;
 
-/** True if result a beats result b for this game. */
-function beats(game, a, b) {
-  return GAMES[game].lowerIsBetter ? a < b : a > b;
+/** How good a result is: higher is better. Games with their own ranking (Connections) say so in GAMES. */
+export function rankOf(e) {
+  const game = GAMES[e.game];
+  return game.rank ? game.rank(e) : game.lowerIsBetter ? -e.result : e.result;
+}
+
+/** Whether a result can win at all. Usually a failed game can't; Connections only needs a group solved. */
+export function canWin(e) {
+  const game = GAMES[e.game];
+  return game.canWin ? game.canWin(e) : !e.failed;
 }
 
 /**
- * Winners of one game on one day (R1). A failed result never wins, so if everyone failed
- * there is no winner. Returns the winning players and the points each one gets (R2).
+ * Winners of one game on one day (R1). Results that can't win (usually failed ones) are left
+ * out, so if nobody can win there is no winner. Returns the winners and each one's points (R2).
  */
 export function gameWinners(entries) {
-  const contenders = entries.filter((e) => !e.failed);
+  const contenders = entries.filter(canWin);
   if (contenders.length === 0) {
     return { winners: [], points: 0 };
   }
-  let best = contenders[0].result;
-  for (const e of contenders) {
-    if (beats(e.game, e.result, best)) {
-      best = e.result;
-    }
-  }
-  const winners = [...new Set(contenders.filter((e) => e.result === best).map((e) => e.player))];
+  const best = Math.max(...contenders.map(rankOf));
+  const winners = [...new Set(contenders.filter((e) => rankOf(e) === best).map((e) => e.player))];
   // R2: a solo winner gets 2 points; tied winners get 1 point each.
   return { winners, points: winners.length === 1 ? SOLO_WIN_POINTS : TIED_WIN_POINTS };
 }
