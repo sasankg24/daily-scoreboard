@@ -352,6 +352,12 @@ $("create-form").addEventListener("submit", async (event) => {
     showMessage("group-message", problem, true);
     return;
   }
+  // One group per tap: a double tap (or Enter plus a click) used to create two.
+  const button = $("create-form").querySelector("button");
+  if (button.disabled) {
+    return;
+  }
+  button.disabled = true;
   try {
     const code = await createGroup(name, today());
     $("group-name").value = "";
@@ -359,6 +365,8 @@ $("create-form").addEventListener("submit", async (event) => {
     location.hash = `group=${code}`;
   } catch (error) {
     showMessage("group-message", `Couldn't create the group (${error.code || error.message}).`, true);
+  } finally {
+    button.disabled = false;
   }
 });
 
