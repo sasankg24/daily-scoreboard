@@ -132,3 +132,12 @@ details.help[open] > summary::after { content: "–"; }
 details.help > summary h2 { margin: 0; }
 details.help[open] > summary { margin-bottom: 8px; }
 details.help ol.rules { padding-left: 20px; }
+
+/* Day and Month: one table at a time, picked from Total or a game */
+.heading-row .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.heading-row .controls select, .heading-row .controls input { padding: 8px 10px; }
+@media (max-width: 420px) {
+  .heading-row { flex-wrap: wrap; }
+  .heading-row .controls { width: 100%; justify-content: stretch; }
+  .heading-row .controls > * { flex: 1; min-width: 0; }
+}

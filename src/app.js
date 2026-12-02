@@ -110,41 +110,61 @@ function renderGroupList() {
   }).join("");
 }
 
+/** Fills a Total-or-game picker once, keeping whatever was chosen. */
+function gamePicker(id) {
+  const select = $(id);
+  if (!select.options.length) {
+    select.innerHTML = `<option value="total">Total</option>`
+      + Object.entries(GAMES).map(([key, g]) => `<option value="${key}">${g.name}</option>`).join("");
+  }
+  return select.value;
+}
+
 function renderDay(entries, players) {
   const date = $("day-date").value || today();
+  const pick = gamePicker("day-game");
   const day = dayResults(entries, date);
-  const games = Object.keys(day.games);
-  if (games.length === 0) {
+  const missing = players.filter((p) => !entries.some((e) => e.date === date && e.player === p));
+  const missingNote = missing.length ? `<p class="note" style="margin-top:10px">No results yet from ${names(missing)}.</p>` : "";
+  if (Object.keys(day.games).length === 0) {
     $("day-view").innerHTML = `<p class="empty">No results for this day yet.</p>`;
     return;
   }
 
-  let html = day.winners.length
-    ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
-    : "";
-
-  for (const game of Object.keys(GAMES)) {
-    const result = day.games[game];
-    if (!result) {
-      continue;
-    }
-    const sorted = [...result.entries].sort((a, b) =>
-      (a.failed - b.failed) || (GAMES[game].lowerIsBetter ? a.result - b.result : b.result - a.result));
-    html += `<h3>${GAMES[game].name}${result.winners.length ? ` · ${names(result.winners)} +${result.points}` : " · no winner"}</h3>
-      <table><tbody>${sorted.map((e) => `
-        <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
-          <td>${escapeHtml(e.player)}</td>
-          <td class="num">${escapeHtml(describeResult(e))}</td>
-          <td class="num">${e.uid === state.uid
-            ? `<button class="small" data-remove="${game}|${date}" aria-label="Remove my result">✕</button>` : ""}</td>
-        </tr>`).join("")}</tbody></table>`;
+  if (pick === "total") {
+    let html = day.winners.length
+      ? `<div class="banner"><span class="crown">👑</span> Day winner: ${names(day.winners)} (${day.points[day.winners[0]]} pts)</div>`
+      : `<p class="empty">No winner yet today.</p>`;
+    const rows = players.map((p) => ({
+      player: p,
+      points: day.points[p] || 0,
+      wins: Object.values(day.games).filter((g) => g.winners.includes(p)).length,
+      played: Object.values(day.games).filter((g) => g.entries.some((e) => e.player === p)).length,
+    })).sort((a, b) => b.points - a.points || b.wins - a.wins || a.player.localeCompare(b.player));
+    html += standingsTable(rows, day.winners, [
+      { label: "Pts", key: "points" }, { label: "Wins", key: "wins" }, { label: "Played", key: "played" },
+    ]);
+    $("day-view").innerHTML = html + missingNote;
+    return;
   }
 
-  const missing = players.filter((p) => !entries.some((e) => e.date === date && e.player === p));
-  if (missing.length) {
-    html += `<p class="note" style="margin-top:10px">No results yet from ${names(missing)}.</p>`;
+  const result = day.games[pick];
+  if (!result) {
+    $("day-view").innerHTML = `<p class="empty">No ${GAMES[pick].name} results for this day yet.</p>`;
+    return;
   }
-  $("day-view").innerHTML = html;
+  const sorted = [...result.entries].sort((a, b) =>
+    (a.failed - b.failed) || (GAMES[pick].lowerIsBetter ? a.result - b.result : b.result - a.result));
+  const headline = result.winners.length
+    ? `<div class="banner"><span class="crown">👑</span> ${names(result.winners)} +${result.points}</div>`
+    : `<p class="empty">No winner: everyone failed.</p>`;
+  $("day-view").innerHTML = headline + `<table><tbody>${sorted.map((e) => `
+      <tr class="${result.winners.includes(e.player) ? "winner" : ""}">
+        <td>${escapeHtml(e.player)}</td>
+        <td class="num">${escapeHtml(describeResult(e))}</td>
+        <td class="num">${e.uid === state.uid
+          ? `<button class="small" data-remove="${pick}|${date}" aria-label="Remove my result">✕</button>` : ""}</td>
+      </tr>`).join("")}</tbody></table>`;
 }
 
 function standingsTable(rows, winners, columns) {
@@ -156,6 +176,7 @@ function standingsTable(rows, winners, columns) {
 
 function renderMonths(entries, players) {
   const select = $("month-select");
+  const pick = gamePicker("month-game");
   const months = [...new Set([today().slice(0, 7), ...monthsWithResults(entries)])].sort().reverse();
   const chosen = months.includes(select.value) ? select.value : months[0];
   select.innerHTML = months.map((m) => `<option value="${m}">${monthLabel(m)}</option>`).join("");
@@ -167,17 +188,16 @@ function renderMonths(entries, players) {
     return;
   }
   const isPast = chosen < today().slice(0, 7);
-  let html = standings.winners.length
-    ? `<div class="banner"><span class="crown">🏆</span> ${isPast ? "Month winner" : "Leading"}: ${names(standings.winners)}</div>`
+  const table = pick === "total" ? standings : standings.games[pick];
+  const label = pick === "total" ? (isPast ? "Month winner" : "Leading") : `${GAMES[pick].name} ${isPast ? "winner" : "leader"}`;
+  let html = table.winners.length
+    ? `<div class="banner"><span class="crown">🏆</span> ${label}: ${names(table.winners)}</div>`
     : `<p class="empty">No points yet this month.</p>`;
-  html += `<h3>Overall</h3>` + standingsTable(standings.overall, standings.winners, [
-    { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" },
-  ]);
-  for (const game of Object.keys(GAMES)) {
-    const g = standings.games[game];
-    html += `<h3>${GAMES[game].name}${g.winners.length ? ` · ${names(g.winners)}` : ""}</h3>`
-      + standingsTable(g.rows, g.winners, [{ label: "Pts", key: "points" }, { label: "Wins", key: "wins" }]);
-  }
+  html += pick === "total"
+    ? standingsTable(standings.overall, standings.winners, [
+      { label: "Pts", key: "points" }, { label: "Game wins", key: "wins" }, { label: "Day wins", key: "dayWins" },
+    ])
+    : standingsTable(table.rows, table.winners, [{ label: "Pts", key: "points" }, { label: "Wins", key: "wins" }]);
   $("month-view").innerHTML = html;
 }
 
@@ -440,6 +460,8 @@ $("day-view").addEventListener("click", async (event) => {
 
 $("day-date").addEventListener("change", render);
 $("month-select").addEventListener("change", render);
+$("day-game").addEventListener("change", render);
+$("month-game").addEventListener("change", render);
 window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
   render();
