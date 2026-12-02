@@ -63,6 +63,7 @@ h3 { margin: 16px 0 6px; font-size: 0.95rem; }
 .game-links .game-chip { display: flex; align-items: stretch; gap: 4px; }
 .game-links .game-chip a { flex: 1; }
 .game-links .game-chip button { padding: 0 10px; }
+.game-links .empty { grid-column: 1 / -1; }
 .add-game-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
 .add-game-list button { width: 100%; }
 
