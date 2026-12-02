@@ -10,18 +10,24 @@ import { READING_PROMPT, checkReading } from "./readings.js";
 
 /** reCAPTCHA v3 site key for sasankg24.github.io. Public by design (it identifies the site). */
 const RECAPTCHA_SITE_KEY = "6Le94TwuAAAAAPV_9_R31UTjpv0vS9iaWfT32ySW";
-const MODEL = "gemini-3.8-flash";
+// Tried in order: if the first is busy or over its free limit, the next one is used.
+const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const MAX_SIDE = 1280; // shrink big phone screenshots: faster, and plenty to read a score
 
-let model = null;
+let models = null;
 
-function getModel() {
-  if (!model) {
+function getModels() {
+  if (!models) {
     initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
     const ai = getAI(app, { backend: new GoogleAIBackend() });
-    model = getGenerativeModel(ai, { model: MODEL, generationConfig: { responseMimeType: "application/json", temperature: 0 } });
+    models = MODELS.map((name) => getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: "application/json", temperature: 0 } }));
   }
-  return model;
+  return models;
+}
+
+/** True for "try again later" errors: model overloaded (500/503) or free limit reached (429). */
+export function isBusy(error) {
+  return /\[(429|500|503)\b|high demand|quota|RESOURCE_EXHAUSTED|overloaded/i.test(String(error?.message));
 }
 
 /** Shrinks an image file and returns it as base64 JPEG. */
@@ -39,9 +45,19 @@ async function toJpegBase64(file) {
 /** Reads one screenshot. Returns { results, dropped, unreadable } from checkReading. */
 export async function readScreenshot(file) {
   const data = await toJpegBase64(file);
-  const response = await getModel().generateContent([
-    READING_PROMPT,
-    { inlineData: { mimeType: "image/jpeg", data } },
-  ]);
-  return checkReading(response.response.text());
+  const request = [READING_PROMPT, { inlineData: { mimeType: "image/jpeg", data } }];
+  let lastError;
+  for (const model of getModels()) {
+    try {
+      const response = await model.generateContent(request);
+      return checkReading(response.response.text());
+    } catch (error) {
+      lastError = error;
+      if (!isBusy(error)) {
+        throw error;
+      }
+    }
+  }
+  lastError.busy = true;
+  throw lastError;
 }

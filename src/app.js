@@ -501,7 +501,8 @@ $("shot-input").addEventListener("change", async () => {
     renderShotResults();
     showMessage("shot-message", `Found ${shotFound.length} ${shotFound.length === 1 ? "result" : "results"}${dropped ? ` (skipped ${dropped} that didn't look right)` : ""}. Check them, then tap Save.`);
   } catch (error) {
-    showMessage("shot-message", `Couldn't read the screenshot (${error.code || error.message}). You can still paste the share text.`, true);
+    const why = error.busy ? "the AI is busy right now — try again in a minute" : error.code || error.message;
+    showMessage("shot-message", `Couldn't read the screenshot (${why}). You can still paste the share text.`, true);
   }
 });
 
