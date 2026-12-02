@@ -458,6 +458,11 @@ $("export-btn").addEventListener("click", () => {
 
 // ---- Start ----
 
+// Already opened from the home screen? Then the install tip isn't needed on the main page.
+if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+  $("install-card").hidden = true;
+}
+
 $("add-date").value = today();
 $("day-date").value = today();
 renderGameLinks();
