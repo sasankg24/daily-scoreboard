@@ -72,8 +72,9 @@
         <p id="group-message" class="message" role="status"></p>
       </section>
 
-      <section class="card" id="add-card">
-        <h2>Add your result</h2>
+      <div id="add-slot-home">
+      <details class="card collapse" id="add-card">
+        <summary><h2>Add your result</h2></summary>
         <p class="note">One post counts in every group you're in.</p>
         <form id="add-form">
           <label>Day
@@ -85,7 +86,8 @@
           <button type="submit" class="primary">Save result</button>
           <p id="add-message" class="message" role="status"></p>
         </form>
-      </section>
+      </details>
+      </div>
 
       <section class="card">
         <h2>Play today's games</h2>
@@ -110,6 +112,8 @@
         </div>
         <p id="invite-message" class="message" role="status"></p>
       </section>
+
+      <div id="add-slot-group"></div>
 
       <section class="card">
         <div class="heading-row">
@@ -136,7 +140,7 @@
       <p class="leave-row"><button type="button" id="leave-btn" class="small">Leave this group</button></p>
     </div>
 
-    <details class="card help">
+    <details class="card help collapse">
       <summary><h2>Rules / How to use</h2></summary>
       <h3>How to use it</h3>
       <ol class="rules">

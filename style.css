@@ -125,13 +125,13 @@ details.action form { margin-top: 8px; }
 .leave-row { text-align: center; margin: 18px 0 0; }
 
 /* Rules / How to use: one tap to open, so the page stays short */
-details.help > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
-details.help > summary::-webkit-details-marker { display: none; }
-details.help > summary::after { content: "+"; font-size: 1.4rem; color: var(--muted); line-height: 1; }
-details.help[open] > summary::after { content: "–"; }
-details.help > summary h2 { margin: 0; }
-details.help[open] > summary { margin-bottom: 8px; }
-details.help ol.rules { padding-left: 20px; }
+details.collapse > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+details.collapse > summary::-webkit-details-marker { display: none; }
+details.collapse > summary::after { content: "+"; font-size: 1.4rem; color: var(--muted); line-height: 1; }
+details.collapse[open] > summary::after { content: "–"; }
+details.collapse > summary h2 { margin: 0; }
+details.collapse[open] > summary { margin-bottom: 8px; }
+details.collapse ol.rules { padding-left: 20px; }
 
 /* Day and Month: one table at a time, picked from Total or a game */
 .heading-row .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -141,3 +141,4 @@ details.help ol.rules { padding-left: 20px; }
   .heading-row .controls { width: 100%; justify-content: stretch; }
   .heading-row .controls > * { flex: 1; min-width: 0; }
 }
+details.collapse:not([open]) { padding-top: 14px; padding-bottom: 14px; }

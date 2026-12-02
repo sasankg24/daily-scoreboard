@@ -228,6 +228,11 @@ function render() {
   if (!signedIn) {
     return;
   }
+  // One "Add your result" box, moved into whichever page is showing.
+  const slot = $(group ? "add-slot-group" : "add-slot-home");
+  if ($("add-card").parentElement !== slot) {
+    slot.appendChild($("add-card"));
+  }
   if (group) {
     renderGroupView(group);
   } else {
