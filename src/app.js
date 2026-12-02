@@ -104,16 +104,20 @@ function renderGroupList() {
   }).join("");
 }
 
-/** Fills a Total-or-game picker with this group's games, keeping whatever was chosen if it's still there. */
+/**
+ * Fills a Total-or-game picker with this group's games, keeping whatever was chosen if it's still
+ * there. With just one game, a total would only repeat it, so the picker shows that game alone.
+ */
 function gamePicker(id, games) {
   const select = $(id);
-  const wanted = ["total", ...games].join(",");
+  const options = games.length === 1 ? games : ["total", ...games];
+  const wanted = options.join(",");
   if (select.dataset.games !== wanted) {
     const chosen = select.value;
-    select.innerHTML = `<option value="total">Total</option>`
-      + games.map((key) => `<option value="${key}">${GAMES[key].name}</option>`).join("");
+    select.innerHTML = options
+      .map((key) => `<option value="${key}">${key === "total" ? "Total" : GAMES[key].name}</option>`).join("");
     select.dataset.games = wanted;
-    select.value = games.includes(chosen) ? chosen : "total";
+    select.value = options.includes(chosen) ? chosen : options[0];
   }
   return select.value;
 }
