@@ -32,8 +32,10 @@ Version 1's parsers and scoring rules (PLAN.md, R1 to R6) carry over unchanged.
   GitHub Pages. Security rules are in `firestore.rules`.
 - **Identity:** a name picked once per phone with a group join code, or real sign-in. Simpler
   first; real sign-in only if the group needs it.
-- **AI model and where it runs:** a small serverless function holds the API key. Cost per
-  screenshot and what happens when the model is wrong are part of the Week 4 design.
+- **AI model and where it runs:** decided in Week 4: Gemini through Firebase AI Logic (free
+  tier; Firebase holds the key, App Check limits it to this site). The app checks every number
+  the model returns and the player confirms before saving. Claude behind a small server is the
+  fallback if the free tier gets too slow or too limited.
 
 ## Risks
 

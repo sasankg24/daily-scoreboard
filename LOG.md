@@ -119,3 +119,39 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
   "Join <group>?" before adding anyone.
 - Cleared the database for a fresh start on Dec 2: deleted the test group, all results and all
   player entries, and my test login.
+
+## 2026-12-01 (late): scores, missed days and averages
+- Each game's Day view shows everyone's score next to their name (3/6, 1 mistake, 7/10, 1,210).
+  Total views stay simple: points, game wins and games played, no per-game details.
+- The Month view has a Missed column (days with no post, from the group's start through
+  yesterday). Picking a single game adds an Avg column (finished games only).
+- Fixed a double tap on "Create a group" making two groups: the button now waits for the first
+  one. Deleted the extra group.
+
+## 2026-12-02/03: Week 4, reading a screenshot
+- New "Upload a screenshot" option under "Add your result". Gemini reads the result screen and
+  returns the game, puzzle number and score as JSON. `src/readings.js` checks every number
+  (Wordle 1 to 6 or failed, Connections 0 to 4, Daily Tens 0 to 10, and so on) and drops
+  anything that doesn't check out. The player sees a checklist with the day filled in and taps
+  Save, so nothing is saved without a person looking at it. Pasting still works as before.
+- Where it runs: Firebase AI Logic on the free Gemini tier, so the API key stays with Firebase
+  and never reaches the page, with no server of my own to run. App Check (Google's reCAPTCHA
+  Fraud Defense) makes sure requests come from my site. The note next to the button says to
+  upload only the game's result screen, because Google's free tier may keep what it's sent.
+  `src/reader.js` is the only file that knows which AI is used, so switching to Claude behind a
+  small server later only changes that file.
+- What went wrong: the main model (gemini-3.8-flash) was often "busy", and once hung for over a
+  minute with no answer. The reader now gives each model 20 seconds and falls back to
+  gemini-3.5-flash-lite; if both are busy the player is told to try again in a minute.
+- Tested on the live setup with drawn test images: a Wordle came back as #1627 in 4/6 and a
+  Connections as #905 with 1 mistake, in about 2.5 seconds. Still to do: try it on real
+  screenshots from the group.
+- Groups pick their games (asked for after using it): a new group starts with none, and its
+  creator adds them with "+ Add game" or removes one with ✕ (results are kept). Only the group's
+  games show in its Day and Month pickers and count for points. With one game there's no Total.
+  Rules let only the creator change a group's games. Older groups keep all four.
+- Connections rule change (lots of us fail it): most groups solved wins, then fewest mistakes,
+  so a failed game can still win. Results now store groups solved.
+- 48 tests pass. Drafted with Claude.
+- Next (Week 5): show and tell Dec 7, real screenshots from the group, fixes from their feedback,
+  final portfolio card.
