@@ -144,8 +144,8 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
   minute with no answer. The reader now gives each model 20 seconds and falls back to
   gemini-3.5-flash-lite; if both are busy the player is told to try again in a minute.
 - Tested on the live setup with drawn test images: a Wordle came back as #1627 in 4/6 and a
-  Connections as #905 with 1 mistake, in about 2.5 seconds. Still to do: try it on real
-  screenshots from the group.
+  Connections as #905 with 1 mistake, in about 2.5 seconds. Dec 3: I tried it on a real result
+  screenshot from my phone and it worked.
 - Groups pick their games (asked for after using it): a new group starts with none, and its
   creator adds them with "+ Add game" or removes one with ✕ (results are kept). Only the group's
   games show in its Day and Month pickers and count for points. With one game there's no Total.
@@ -153,5 +153,5 @@ Plans and changes, newest at the bottom. Anyone (or their agent) can add entries
 - Connections rule change (lots of us fail it): most groups solved wins, then fewest mistakes,
   so a failed game can still win. Results now store groups solved.
 - 48 tests pass. Drafted with Claude.
-- Next (Week 5): show and tell Dec 7, real screenshots from the group, fixes from their feedback,
+- Next (Week 5): show and tell Dec 7, screenshots from the rest of the group, fixes from their feedback,
   final portfolio card.
